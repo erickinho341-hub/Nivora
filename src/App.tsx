@@ -1,0 +1,152 @@
+import { useState } from "react";
+import {
+  Database,
+  Users,
+  BellRing,
+  MapPinned,
+  Building2,
+  ClipboardList,
+  ArrowRight
+} from "lucide-react";
+
+const modules = [
+  {
+    id: "connect",
+    name: "NIVORA CONNECT",
+    description: "Empresas, clientes, elevadores e histórico técnico.",
+    icon: Database
+  },
+  {
+    id: "client",
+    name: "NIVORA CLIENT",
+    description: "Portal de clientes, documentos, fotos e aprovações.",
+    icon: Users
+  },
+  {
+    id: "alert",
+    name: "NIVORA ALERT",
+    description: "Monitoramento e avisos de possível parada.",
+    icon: BellRing
+  },
+  {
+    id: "dispatch",
+    name: "NIVORA DISPATCH",
+    description: "Localização autorizada e distribuição de chamados.",
+    icon: MapPinned
+  }
+];
+
+export default function App() {
+  const [activeModule, setActiveModule] = useState("dashboard");
+
+  const selected = modules.find(
+    module => module.id === activeModule
+  );
+
+  return (
+    <main className="app">
+      <aside className="sidebar">
+        <div className="brand">
+          <h1>NIVORA</h1>
+          <span>A memória técnica de cada elevador.</span>
+        </div>
+
+        <button
+          className="nav-button"
+          onClick={() => setActiveModule("dashboard")}
+        >
+          <Building2 size={19} />
+          Visão geral
+        </button>
+
+        <div className="menu-title">MÓDULOS</div>
+
+        {modules.map(module => {
+          const Icon = module.icon;
+
+          return (
+            <button
+              key={module.id}
+              className={`nav-button ${
+                activeModule === module.id ? "active" : ""
+              }`}
+              onClick={() => setActiveModule(module.id)}
+            >
+              <Icon size={19} />
+              {module.name}
+            </button>
+          );
+        })}
+      </aside>
+
+      <section className="content">
+        <header className="topbar">
+          <div>
+            <span className="eyebrow">PLATAFORMA DE GESTÃO</span>
+            <h2>
+              {selected ? selected.name : "Visão geral"}
+            </h2>
+          </div>
+
+          <div className="user-profile">
+            <span>NV</span>
+            <div>
+              <strong>Administrador</strong>
+              <small>Ambiente de demonstração</small>
+            </div>
+          </div>
+        </header>
+
+        {activeModule === "dashboard" ? (
+          <>
+            <div className="welcome">
+              <span>SEJA BEM-VINDO AO NIVORA</span>
+              <h2>Gestão inteligente de elevadores.</h2>
+              <p>
+                Uma plataforma para organizar informações,
+                acompanhar manutenções e preservar o histórico
+                técnico de cada elevador.
+              </p>
+            </div>
+
+            <h3 className="section-title">Seus módulos</h3>
+
+            <div className="module-grid">
+              {modules.map(module => {
+                const Icon = module.icon;
+
+                return (
+                  <button
+                    className="module-card"
+                    key={module.id}
+                    onClick={() => setActiveModule(module.id)}
+                  >
+                    <Icon size={28} />
+                    <h3>{module.name}</h3>
+                    <p>{module.description}</p>
+                    <span>
+                      Acessar módulo <ArrowRight size={16} />
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        ) : (
+          <div className="module-page">
+            <ClipboardList size={38} />
+            <h2>{selected?.name}</h2>
+            <p>{selected?.description}</p>
+            <span className="development-status">
+              Módulo em desenvolvimento
+            </span>
+          </div>
+        )}
+
+        <footer>
+          NIVORA © 2026 — Plataforma de gestão de elevadores
+        </footer>
+      </section>
+    </main>
+  );
+}
