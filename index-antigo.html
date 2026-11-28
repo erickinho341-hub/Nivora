@@ -1,1 +1,101 @@
-
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101d36">
+<title>NIVORA — A memória técnica de cada elevador</title>
+<style>
+:root{--navy:#101d36;--navy2:#17294a;--blue:#2878f0;--cyan:#43c5e8;--bg:#f3f6fb;--ink:#17233b;--muted:#71809a;--line:#e4eaf2;--white:#fff;--green:#16865b;--amber:#b7791f}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:linear-gradient(120deg,var(--navy),#1b3764);color:#fff;padding:18px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:5}
+.brand{display:flex;align-items:center;gap:10px}.mark{width:38px;height:38px;border:2px solid var(--cyan);border-radius:11px;display:grid;place-items:center;font-weight:800;color:var(--cyan);font-size:19px}.brand strong{font-size:20px;letter-spacing:2px}.brand small{display:block;color:#b9c9e2;font-size:11px;letter-spacing:.2px}
+header button{background:#ffffff18;color:#fff;border:1px solid #ffffff40;border-radius:10px;padding:9px 12px}
+.layout{display:flex;min-height:calc(100vh - 74px)}nav{width:220px;background:var(--navy);padding:18px 12px;color:#d5dfef;flex-shrink:0}
+nav .navlabel{font-size:10px;letter-spacing:1.5px;color:#8195b6;padding:12px 10px 7px}
+nav button{display:block;width:100%;text-align:left;background:transparent;color:#d5dfef;border:0;padding:11px 12px;border-radius:9px;margin:2px 0;font-size:14px}
+nav button.active,nav button:hover{background:#263e65;color:#fff}
+main{padding:24px;width:100%;max-width:1250px;margin:0 auto}.eyebrow{color:var(--blue);font-weight:700;font-size:11px;letter-spacing:1.3px;text-transform:uppercase}
+h1{font-size:25px;margin:5px 0 4px;color:var(--navy)}.sub{color:var(--muted);margin:0 0 22px}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin:18px 0}.card,.panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:17px;box-shadow:0 3px 14px #162b4a08}
+.metric{font-size:28px;font-weight:750;color:var(--navy);margin-top:7px}.muted{color:var(--muted);font-size:13px}
+.panel{margin-top:16px}.panel h2{font-size:16px;margin:0 0 13px}.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.btn{border:0;background:var(--blue);color:#fff;padding:10px 14px;border-radius:9px;font-weight:650}.btn.secondary{background:#eaf1ff;color:#2458a8}.btn.ghost{background:#f0f3f8;color:#34445f}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:12px 9px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:650}
+.pill{display:inline-block;border-radius:30px;padding:4px 9px;font-size:11px;background:#eaf1ff;color:#2458a8}.pill.green{background:#e7f6ef;color:var(--green)}.pill.amber{background:#fff4df;color:var(--amber)}
+input,select,textarea{width:100%;padding:11px;border:1px solid #d8e0ec;border-radius:9px;background:#fff;font:inherit;color:var(--ink);margin:5px 0 12px}
+label{font-size:12px;font-weight:650;color:#53627a}textarea{min-height:75px;resize:vertical}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.empty{padding:24px;text-align:center;color:var(--muted);font-size:13px}.hidden{display:none!important}
+footer{padding:18px;color:#8a97aa;text-align:center;font-size:11px}
+@media(max-width:760px){.layout{display:block}nav{width:100%;display:flex;overflow:auto;padding:8px;gap:5px}nav .navlabel{display:none}nav button{white-space:nowrap;width:auto;padding:9px 11px;font-size:12px}main{padding:17px 13px}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.metric{font-size:24px}header{padding:13px}.formgrid{grid-template-columns:1fr}table{min-width:560px}.tablewrap{overflow:auto}}
+</style>
+</head>
+<body>
+<header><div class="brand"><div class="mark">N</div><div><strong>NIVORA</strong><small>A memória técnica de cada elevador</small></div></div><button onclick="alert('Protótipo demonstrativo NIVORA')">Protótipo</button></header>
+<div class="layout">
+<nav>
+<div class="navlabel">AMBIENTE DA EMPRESA</div>
+<button class="active" data-page="inicio">⌂ Visão geral</button>
+<button data-page="clientes">♙ Clientes</button>
+<button data-page="elevadores">▥ Elevadores</button>
+<button data-page="manutencoes">⚙ Manutenções</button>
+<button data-page="tecnicos">♧ Técnicos</button>
+<button data-page="historico">◷ Histórico</button>
+<button data-page="relatorios">▤ Relatórios</button>
+</nav>
+<main>
+<section id="inicio" class="page">
+<div class="eyebrow">PAINEL DA EMPRESA</div><h1>Visão geral</h1><p class="sub">Bem-vindo ao NIVORA. Organize os registros técnicos em um só lugar.</p>
+<div class="cards">
+<div class="card"><div class="muted">Clientes cadastrados</div><div class="metric" id="mClientes">0</div></div>
+<div class="card"><div class="muted">Elevadores cadastrados</div><div class="metric" id="mElevadores">0</div></div>
+<div class="card"><div class="muted">Manutenções registradas</div><div class="metric" id="mManutencoes">0</div></div>
+<div class="card"><div class="muted">Técnicos cadastrados</div><div class="metric" id="mTecnicos">0</div></div>
+</div>
+<div class="panel"><h2>Comece por aqui</h2><p class="muted">Cadastre primeiro um cliente. Depois, vincule a ele os elevadores atendidos pela empresa.</p><button class="btn" onclick="go('clientes')">Cadastrar primeiro cliente</button></div>
+<div class="panel"><h2>Princípio do NIVORA</h2><p>O histórico técnico de cada elevador deve continuar organizado, consultável e associado ao equipamento — mesmo quando pessoas ou documentos mudam.</p></div>
+</section>
+<section id="clientes" class="page hidden"><div class="eyebrow">CADASTRO</div><h1>Clientes</h1><p class="sub">Condomínios, empresas e proprietários atendidos.</p>
+<div class="panel"><h2>Novo cliente</h2><div class="formgrid"><div><label>Nome do cliente</label><input id="cNome" placeholder="Ex.: Condomínio Central"></div><div><label>Tipo de cliente</label><select id="cTipo"><option>Condomínio</option><option>Empresa</option><option>Proprietário</option><option>Outro</option></select></div><div><label>Telefone</label><input id="cTel" placeholder="(38) 00000-0000"></div><div><label>E-mail</label><input id="cEmail" placeholder="contato@exemplo.com"></div></div><button class="btn" onclick="add('clientes')">Salvar cliente</button></div>
+<div class="panel"><h2>Clientes cadastrados</h2><div id="listaClientes" class="empty">Nenhum cliente cadastrado.</div></div></section>
+<section id="elevadores" class="page hidden"><div class="eyebrow">EQUIPAMENTOS</div><h1>Elevadores</h1><p class="sub">Cada equipamento fica vinculado a um cliente.</p>
+<div class="panel"><h2>Novo elevador</h2><div class="formgrid"><div><label>Identificação do elevador</label><input id="eNome" placeholder="Ex.: Elevador social 01"></div><div><label>Cliente</label><select id="eCliente"></select></div><div><label>Tipo</label><select id="eTipo"><option>Elevador de passageiros</option><option>Elevador de carga</option></select></div><div><label>Endereço / local</label><input id="eLocal" placeholder="Endereço do equipamento"></div></div><button class="btn" onclick="add('elevadores')">Salvar elevador</button></div>
+<div class="panel"><h2>Elevadores cadastrados</h2><div id="listaElevadores" class="empty">Nenhum elevador cadastrado.</div></div></section>
+<section id="manutencoes" class="page hidden"><div class="eyebrow">ATENDIMENTO</div><h1>Manutenções</h1><p class="sub">Registre o atendimento e mantenha a inspeção vinculada.</p>
+<div class="panel"><h2>Novo registro</h2><div class="formgrid"><div><label>Elevador</label><select id="mElevador"></select></div><div><label>Tipo de manutenção</label><select id="mTipo"><option>Preventiva</option><option>Corretiva</option></select></div><div><label>Data</label><input id="mData" type="date"></div><div><label>Técnico responsável</label><input id="mTecnico" placeholder="Nome do técnico"></div></div><label>Serviço realizado / observações</label><textarea id="mObs" placeholder="Descreva o atendimento de forma objetiva."></textarea><label><input id="mInspecao" type="checkbox" style="width:auto;margin-right:7px">Inspeção vinculada preenchida</label><p class="muted">No fluxo definitivo, uma manutenção preventiva só poderá ser concluída após o preenchimento da inspeção.</p><button class="btn" onclick="add('manutencoes')">Salvar registro</button></div>
+<div class="panel"><h2>Registros</h2><div id="listaManutencoes" class="empty">Nenhuma manutenção registrada.</div></div></section>
+<section id="tecnicos" class="page hidden"><div class="eyebrow">EQUIPE</div><h1>Técnicos</h1><p class="sub">Cadastro básico da equipe de manutenção.</p>
+<div class="panel"><h2>Novo técnico</h2><div class="formgrid"><div><label>Nome</label><input id="tNome" placeholder="Nome do técnico"></div><div><label>Telefone</label><input id="tTel" placeholder="Telefone"></div><div><label>Qualificação / função</label><input id="tFuncao" placeholder="Ex.: Técnico de manutenção"></div></div><button class="btn" onclick="add('tecnicos')">Salvar técnico</button></div><div class="panel"><h2>Equipe cadastrada</h2><div id="listaTecnicos" class="empty">Nenhum técnico cadastrado.</div></div></section>
+<section id="historico" class="page hidden"><div class="eyebrow">MEMÓRIA TÉCNICA</div><h1>Histórico</h1><p class="sub">Consulte os registros já adicionados ao protótipo.</p><div id="listaHistorico" class="panel empty">Ainda não há registros.</div></section>
+<section id="relatorios" class="page hidden"><div class="eyebrow">DOCUMENTAÇÃO</div><h1>Relatórios</h1><p class="sub">Área reservada para relatórios técnicos e documentos PDF.</p><div class="panel"><h2>Próxima etapa</h2><p class="muted">A versão completa terá relatório com dados do cliente e elevador, manutenção, inspeção, observações, evidências, recomendações e aprovações separadas da empresa e do cliente.</p><span class="pill amber">Em desenvolvimento</span></div></section>
+</main></div>
+<footer>NIVORA • Protótipo inicial • Dados salvos somente neste navegador</footer>
+<script>
+const keys=['clientes','elevadores','manutencoes','tecnicos'];
+let db={};keys.forEach(k=>{try{db[k]=JSON.parse(localStorage.getItem('nivora_'+k)||'[]')}catch{db[k]=[]}});
+function save(){keys.forEach(k=>localStorage.setItem('nivora_'+k,JSON.stringify(db[k])));render()}
+function go(p){document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));document.getElementById(p).classList.remove('hidden');document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===p));render()}
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>go(b.dataset.page)));
+function val(id){return document.getElementById(id).value.trim()}
+function add(kind){
+let item={id:Date.now(),criado:new Date().toLocaleDateString('pt-BR')};
+if(kind==='clientes'){item.nome=val('cNome');item.tipo=val('cTipo');item.telefone=val('cTel');item.email=val('cEmail');if(!item.nome)return alert('Informe o nome do cliente.')}
+if(kind==='elevadores'){item.nome=val('eNome');item.cliente=val('eCliente');item.tipo=val('eTipo');item.local=val('eLocal');if(!item.nome||!item.cliente)return alert('Informe a identificação e selecione um cliente.')}
+if(kind==='tecnicos'){item.nome=val('tNome');item.telefone=val('tTel');item.funcao=val('tFuncao');if(!item.nome)return alert('Informe o nome do técnico.')}
+if(kind==='manutencoes'){item.elevador=val('mElevador');item.tipo=val('mTipo');item.data=val('mData');item.tecnico=val('mTecnico');item.obs=val('mObs');item.inspecao=document.getElementById('mInspecao').checked;if(!item.elevador)return alert('Cadastre um elevador antes de registrar a manutenção.');if(item.tipo==='Preventiva'&&!item.inspecao)return alert('Para este protótipo, marque a inspeção vinculada antes de salvar a preventiva.')}
+db[kind].push(item);save();document.querySelectorAll('input:not([type=checkbox]),textarea').forEach(x=>x.value='');if(document.getElementById('mInspecao'))document.getElementById('mInspecao').checked=false;alert('Registro salvo neste navegador.');
+}
+function table(items,cols){if(!items.length)return '<div class="empty">Nenhum registro cadastrado.</div>';return '<div class="tablewrap"><table><thead><tr>'+cols.map(c=>'<th>'+c[0]+'</th>').join('')+'</tr></thead><tbody>'+items.map(x=>'<tr>'+cols.map(c=>'<td>'+(x[c[1]]||'—')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'}
+function render(){
+document.getElementById('mClientes').textContent=db.clientes.length;document.getElementById('mElevadores').textContent=db.elevadores.length;document.getElementById('mManutencoes').textContent=db.manutencoes.length;document.getElementById('mTecnicos').textContent=db.tecnicos.length;
+document.getElementById('listaClientes').innerHTML=table(db.clientes,[['Nome','nome'],['Tipo','tipo'],['Telefone','telefone']]);
+document.getElementById('listaElevadores').innerHTML=table(db.elevadores,[['Elevador','nome'],['Cliente','cliente'],['Tipo','tipo']]);
+document.getElementById('listaTecnicos').innerHTML=table(db.tecnicos,[['Nome','nome'],['Função','funcao'],['Telefone','telefone']]);
+document.getElementById('listaManutencoes').innerHTML=table(db.manutencoes,[['Elevador','elevador'],['Tipo','tipo'],['Data','data'],['Técnico','tecnico']]);
+document.getElementById('listaHistorico').innerHTML=db.manutencoes.length?table([...db.manutencoes].reverse(),[['Data','data'],['Elevador','elevador'],['Tipo','tipo'],['Observações','obs']]):'Ainda não há registros.';
+let cs=document.getElementById('eCliente');let old=cs.value;cs.innerHTML='<option value="">Selecione um cliente</option>'+db.clientes.map(x=>'<option>'+x.nome+'</option>').join('');cs.value=old;
+let es=document.getElementById('mElevador');let olde=es.value;es.innerHTML='<option value="">Selecione um elevador</option>'+db.elevadores.map(x=>'<option>'+x.nome+'</option>').join('');es.value=olde;
+}
+render();
+</script>
+</body></html>
