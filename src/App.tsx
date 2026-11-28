@@ -1,4 +1,5 @@
 import { useState } from "react";
+import Clientes from "./pages/Clientes";
 import {
   Database,
   Users,
@@ -103,8 +104,9 @@ export default function App() {
             </div>
           </div>
         </header>
-
-        {activeModule === "dashboard" ? (
+{activeModule === "connect" ? (
+  <Clientes />
+) : activeModule === "dashboard" ? (
           <>
             <div className="welcome">
               <span>SEJA BEM-VINDO AO NIVORA</span>
