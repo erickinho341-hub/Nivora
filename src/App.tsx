@@ -28,11 +28,18 @@ const modules = [
     description: "Monitoramento e avisos de possível parada.",
     icon: BellRing
   },
+  
   {
     id: "dispatch",
     name: "NIVORA DISPATCH",
     description: "Localização autorizada e distribuição de chamados.",
     icon: MapPinned
+  },
+  {
+    id: "device",
+    name: "NIVORA DEVICE",
+    description: "Monitoramento de movimento, viagens e presença de passageiros.",
+    icon: Database
   }
 ];
 
