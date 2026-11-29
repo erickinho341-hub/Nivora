@@ -17,59 +17,62 @@ import { database, testarConexao } from "./lib/database";
 import {
   Database,
   Users,
-  BellRing,
-  MapPinned,
   Building2,
   ClipboardList,
   ArrowRight,
   Wrench,
-  ShieldCheck
+  ShieldCheck,
+  LayoutDashboard,
+  Activity,
+  LogOut,
+  ChevronRight,
+  Zap,
+  Menu,
+  X,
+  Server,
+  Bell,
+  Settings,
+  ChartNoAxesCombined
 } from "lucide-react";
 
 const modules = [
   {
     id: "connect",
     name: "NIVORA CONNECT",
+    shortName: "CONNECT",
     description: "Empresas, clientes, elevadores e histórico técnico.",
-    icon: Database
+    detail: "Centralize os equipamentos e mantenha a memória técnica de cada elevador.",
+    icon: Database,
+    color: "blue"
   },
   {
     id: "client",
     name: "NIVORA CLIENT",
+    shortName: "CLIENT",
     description: "Portal de clientes, documentos, fotos e aprovações.",
-    icon: Users
+    detail: "Acesso às informações e ao acompanhamento dos serviços.",
+    icon: Users,
+    color: "cyan"
   },
   {
     id: "tech",
     name: "NIVORA TECH",
+    shortName: "TECH",
     description: "Cadastro, gestão e acompanhamento dos técnicos.",
-    icon: Wrench
-  },
-  {
-    id: "alert",
-    name: "NIVORA ALERT",
-    description: "Monitoramento e avisos de possível parada.",
-    icon: BellRing
-  },
-  {
-    id: "dispatch",
-    name: "NIVORA DISPATCH",
-    description: "Localização autorizada e distribuição de chamados.",
-    icon: MapPinned
-  },
-  {
-    id: "device",
-    name: "NIVORA DEVICE",
-    description: "Monitoramento de movimento, viagens e presença de passageiros.",
-    icon: Database
+    detail: "Organize equipes, atividades e planejamento de manutenção.",
+    icon: Wrench,
+    color: "violet"
   }
 ];
 
 const managementAlertsModule = {
   id: "team-alerts",
   name: "NIVORA GESTÃO",
-  description: "Alertas de visualização de notificações pelos técnicos.",
-  icon: ClipboardList
+  shortName: "GESTÃO",
+  description: "Acompanhamento de notificações e atividades dos técnicos.",
+  detail: "Consulte os alertas de visualização de notificações.",
+  icon: ClipboardList,
+  color: "orange"
 };
 
 type CompanyRole =
@@ -99,6 +102,682 @@ function conviteNaUrl() {
   );
 }
 
+const estilos = `
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap');
+
+.nv-app {
+  min-height: 100vh;
+  display: flex;
+  background: #07111f;
+  color: #e8f1fc;
+  font-family: 'DM Sans', sans-serif;
+}
+
+.nv-sidebar {
+  width: 258px;
+  min-width: 258px;
+  min-height: 100vh;
+  background: #09182a;
+  border-right: 1px solid rgba(123, 169, 218, .13);
+  padding: 26px 17px;
+  display: flex;
+  flex-direction: column;
+  z-index: 20;
+}
+
+.nv-brand {
+  padding: 5px 12px 31px;
+  border-bottom: 1px solid rgba(123, 169, 218, .13);
+  margin-bottom: 25px;
+}
+
+.nv-brand-line {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.nv-brand-symbol {
+  width: 39px;
+  height: 39px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  color: #061426;
+  background: linear-gradient(145deg, #56d9ff, #168bdb);
+  box-shadow: 0 5px 22px rgba(30, 166, 229, .22);
+}
+
+.nv-brand h1 {
+  margin: 0;
+  color: #f4f9ff;
+  font-family: 'Manrope', sans-serif;
+  font-size: 25px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+.nv-brand p {
+  color: #7792ad;
+  font-size: 10px;
+  margin: 8px 0 0;
+  letter-spacing: .5px;
+}
+
+.nv-menu-label {
+  padding: 0 12px;
+  margin: 0 0 10px;
+  color: #607c99;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+
+.nv-nav {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: #8da5bf;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 12px;
+  margin: 3px 0;
+  border-radius: 11px;
+  cursor: pointer;
+  text-align: left;
+  font: 600 13px 'DM Sans', sans-serif;
+  transition: .2s ease;
+}
+
+.nv-nav:hover {
+  background: rgba(49, 139, 203, .11);
+  color: #e8f5ff;
+}
+
+.nv-nav.active {
+  color: #68d7ff;
+  background: linear-gradient(90deg, rgba(23, 142, 205, .22), rgba(23, 142, 205, .07));
+  box-shadow: inset 3px 0 #35c5f4;
+}
+
+.nv-nav-icon {
+  display: grid;
+  place-items: center;
+  width: 21px;
+}
+
+.nv-sidebar-bottom {
+  margin-top: auto;
+  padding-top: 20px;
+}
+
+.nv-sidebar-note {
+  padding: 14px;
+  border-radius: 13px;
+  background: rgba(28, 103, 153, .13);
+  border: 1px solid rgba(79, 171, 222, .15);
+}
+
+.nv-sidebar-note strong {
+  display: block;
+  font-size: 11px;
+  color: #b8d9ef;
+  margin-bottom: 5px;
+}
+
+.nv-sidebar-note span {
+  color: #718da8;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.nv-main {
+  flex: 1;
+  min-width: 0;
+  padding: 0 34px 25px;
+}
+
+.nv-topbar {
+  min-height: 91px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  border-bottom: 1px solid rgba(123, 169, 218, .13);
+  margin-bottom: 29px;
+}
+
+.nv-top-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.nv-top-title h2 {
+  margin: 3px 0 0;
+  color: #f1f7ff;
+  font: 800 20px 'Manrope', sans-serif;
+}
+
+.nv-eyebrow {
+  color: #58c9f2;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1.7px;
+}
+
+.nv-profile {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.nv-avatar {
+  width: 39px;
+  height: 39px;
+  flex: 0 0 39px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #b9edff;
+  background: #123a59;
+  border: 1px solid rgba(81, 192, 239, .35);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.nv-profile-info {
+  min-width: 0;
+}
+
+.nv-profile-info strong {
+  display: block;
+  color: #e7f2ff;
+  font-size: 12px;
+}
+
+.nv-profile-info small {
+  display: block;
+  color: #7792ad;
+  font-size: 10px;
+  margin-top: 3px;
+  overflow-wrap: anywhere;
+}
+
+.nv-logout {
+  border: 1px solid rgba(137, 165, 195, .2);
+  border-radius: 9px;
+  background: transparent;
+  color: #9eb4ca;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 12px;
+  cursor: pointer;
+  font: 600 11px 'DM Sans', sans-serif;
+}
+
+.nv-logout:hover {
+  color: #ff9d9d;
+  border-color: rgba(255, 120, 120, .4);
+}
+
+.nv-welcome {
+  position: relative;
+  overflow: hidden;
+  padding: 32px;
+  border-radius: 19px;
+  background:
+    radial-gradient(ellipse at 85% 20%, rgba(23, 155, 222, .24), transparent 43%),
+    linear-gradient(115deg, #102c49, #0c2037 65%, #102c47);
+  border: 1px solid rgba(80, 173, 225, .22);
+  margin-bottom: 23px;
+}
+
+.nv-welcome:after {
+  content: "";
+  position: absolute;
+  width: 230px;
+  height: 230px;
+  right: -70px;
+  bottom: -140px;
+  border: 1px solid rgba(93, 204, 248, .2);
+  border-radius: 50%;
+  box-shadow: 0 0 0 22px rgba(93, 204, 248, .025), 0 0 0 45px rgba(93, 204, 248, .025);
+}
+
+.nv-welcome-label {
+  color: #64d6ff;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.8px;
+}
+
+.nv-welcome h1 {
+  max-width: 620px;
+  margin: 13px 0 10px;
+  color: #f4f9ff;
+  font: 800 clamp(24px, 3vw, 34px) 'Manrope', sans-serif;
+  line-height: 1.2;
+}
+
+.nv-welcome p {
+  max-width: 590px;
+  margin: 0;
+  color: #a3bdd5;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.nv-section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin: 28px 0 15px;
+}
+
+.nv-section-heading h3 {
+  margin: 0;
+  color: #eaf4ff;
+  font: 700 15px 'Manrope', sans-serif;
+}
+
+.nv-section-heading span {
+  color: #6f8ca8;
+  font-size: 10px;
+}
+
+.nv-module-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.nv-module-card {
+  min-height: 205px;
+  padding: 21px;
+  border: 1px solid rgba(117, 163, 204, .16);
+  border-radius: 15px;
+  background: linear-gradient(145deg, #10243a, #0c1b2d);
+  color: #eaf4ff;
+  text-align: left;
+  cursor: pointer;
+  transition: transform .2s ease, border-color .2s ease, background .2s ease;
+}
+
+.nv-module-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(68, 194, 244, .5);
+  background: linear-gradient(145deg, #142e49, #10243a);
+}
+
+.nv-module-icon {
+  width: 43px;
+  height: 43px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  margin-bottom: 17px;
+}
+
+.nv-module-icon.blue {
+  color: #61cfff;
+  background: rgba(43, 159, 224, .15);
+}
+
+.nv-module-icon.cyan {
+  color: #5be3e2;
+  background: rgba(43, 204, 196, .13);
+}
+
+.nv-module-icon.violet {
+  color: #b8a2ff;
+  background: rgba(145, 112, 242, .14);
+}
+
+.nv-module-icon.orange {
+  color: #ffbd75;
+  background: rgba(237, 151, 70, .13);
+}
+
+.nv-module-card h4 {
+  margin: 0 0 8px;
+  color: #e9f5ff;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: .3px;
+}
+
+.nv-module-card p {
+  min-height: 39px;
+  margin: 0;
+  color: #829bb5;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.nv-module-link {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 17px;
+  color: #59cafa;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.nv-bottom-grid {
+  display: grid;
+  grid-template-columns: 1.2fr .8fr;
+  gap: 15px;
+  margin-top: 20px;
+}
+
+.nv-panel {
+  padding: 20px;
+  border: 1px solid rgba(117, 163, 204, .15);
+  border-radius: 15px;
+  background: #0c1c2e;
+}
+
+.nv-panel h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 10px;
+  color: #e6f2ff;
+  font: 700 13px 'Manrope', sans-serif;
+}
+
+.nv-panel p {
+  margin: 0;
+  color: #829bb5;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.nv-test-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 15px;
+  padding: 10px 15px;
+  border: 0;
+  border-radius: 9px;
+  color: #061626;
+  background: linear-gradient(100deg, #64d8fa, #2aabe7);
+  cursor: pointer;
+  font: 800 11px 'DM Sans', sans-serif;
+}
+
+.nv-test-button:disabled {
+  opacity: .6;
+  cursor: wait;
+}
+
+.nv-result {
+  margin-top: 13px;
+  padding: 11px;
+  border-radius: 9px;
+  font-size: 11px;
+}
+
+.nv-result.success {
+  color: #8af0c1;
+  background: rgba(37, 178, 119, .12);
+  border: 1px solid rgba(37, 178, 119, .22);
+}
+
+.nv-result.error {
+  color: #ffaaaa;
+  background: rgba(225, 76, 76, .12);
+  border: 1px solid rgba(225, 76, 76, .22);
+}
+
+.nv-result p {
+  margin-top: 5px;
+  color: inherit;
+}
+
+.nv-feature-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(117, 163, 204, .1);
+}
+
+.nv-feature-row:last-child {
+  border-bottom: 0;
+}
+
+.nv-feature-row > span {
+  color: #55c9f4;
+}
+
+.nv-feature-row strong {
+  display: block;
+  color: #c9d9e9;
+  font-size: 11px;
+}
+
+.nv-feature-row small {
+  display: block;
+  color: #718ba5;
+  font-size: 10px;
+  margin-top: 3px;
+}
+
+.nv-module-header {
+  padding: 21px 23px;
+  border: 1px solid rgba(117, 163, 204, .15);
+  border-radius: 14px;
+  background: #0d2034;
+  margin-bottom: 19px;
+}
+
+.nv-module-header h3 {
+  margin: 0 0 7px;
+  color: #e8f4ff;
+  font: 700 16px 'Manrope', sans-serif;
+}
+
+.nv-module-header p {
+  margin: 0;
+  color: #819bb5;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.nv-connect-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 17px;
+}
+
+.nv-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid rgba(117, 163, 204, .2);
+  border-radius: 9px;
+  background: #10243a;
+  color: #9db4ca;
+  cursor: pointer;
+  font: 600 11px 'DM Sans', sans-serif;
+}
+
+.nv-tab.active {
+  color: #65d4fa;
+  border-color: rgba(65, 190, 239, .4);
+  background: rgba(35, 139, 190, .15);
+}
+
+.nv-empty {
+  min-height: 260px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 25px;
+  border: 1px solid rgba(117, 163, 204, .15);
+  border-radius: 15px;
+  background: #0c1c2e;
+}
+
+.nv-empty-icon {
+  color: #58cafa;
+  margin-bottom: 13px;
+}
+
+.nv-empty h3 {
+  margin: 0 0 7px;
+  color: #e5f2ff;
+  font-size: 16px;
+}
+
+.nv-empty p {
+  max-width: 420px;
+  color: #829bb5;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.nv-footer {
+  padding: 26px 0 5px;
+  color: #536d86;
+  text-align: center;
+  font-size: 10px;
+}
+
+.nv-mobile-menu {
+  display: none;
+  border: 1px solid rgba(117, 163, 204, .2);
+  background: #10243a;
+  color: #75d7fa;
+  border-radius: 9px;
+  padding: 8px;
+}
+
+.nv-loading {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  background: #07111f;
+  color: #dceeff;
+  font-family: 'DM Sans', sans-serif;
+}
+
+.nv-loading-card {
+  text-align: center;
+}
+
+.nv-loading-logo {
+  width: 58px;
+  height: 58px;
+  margin: 0 auto 17px;
+  display: grid;
+  place-items: center;
+  color: #061426;
+  background: linear-gradient(145deg, #56d9ff, #168bdb);
+  border-radius: 17px;
+}
+
+.nv-loading h2 {
+  margin: 0;
+  font: 800 23px 'Manrope', sans-serif;
+  letter-spacing: 2px;
+}
+
+.nv-loading p {
+  color: #829bb5;
+  font-size: 12px;
+}
+
+@media (max-width: 1100px) {
+  .nv-module-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .nv-app {
+    display: block;
+  }
+
+  .nv-sidebar {
+    display: none;
+    width: 100%;
+    min-width: 0;
+    min-height: auto;
+    padding: 17px;
+  }
+
+  .nv-sidebar.mobile-open {
+    display: flex;
+  }
+
+  .nv-sidebar-bottom {
+    display: none;
+  }
+
+  .nv-main {
+    padding: 0 15px 20px;
+  }
+
+  .nv-topbar {
+    min-height: 76px;
+    margin-bottom: 18px;
+  }
+
+  .nv-mobile-menu {
+    display: grid;
+    place-items: center;
+  }
+
+  .nv-top-title h2 {
+    font-size: 16px;
+  }
+
+  .nv-profile-info {
+    display: none;
+  }
+
+  .nv-logout {
+    padding: 9px;
+    font-size: 0;
+  }
+
+  .nv-logout svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .nv-welcome {
+    padding: 24px 20px;
+  }
+
+  .nv-module-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .nv-module-card {
+    min-height: 175px;
+  }
+
+  .nv-bottom-grid {
+    grid-template-columns: 1fr;
+  }
+}
+`;
+
 export default function App() {
   const [activeModule, setActiveModule] = useState<string | null>(null);
   const [activeConnectPage, setActiveConnectPage] = useState("clientes");
@@ -114,8 +793,8 @@ export default function App() {
   const [verificandoPerfil, setVerificandoPerfil] = useState(true);
 
   const [modoDefinirSenha] = useState(conviteNaUrl);
-
   const [testando, setTestando] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [resultado, setResultado] = useState<{
     conectado: boolean;
@@ -134,6 +813,28 @@ export default function App() {
   const isGestor =
     companyRole === "administrator" ||
     companyRole === "supervisor";
+
+  const visibleModules = [
+    ...modules,
+    ...(isGestor ? [managementAlertsModule] : []),
+    ...(isPlatformAdmin
+      ? [
+          {
+            id: "admin",
+            name: "NIVORA ADMIN",
+            shortName: "ADMIN",
+            description: "Administração geral da plataforma e cadastro de empresas.",
+            detail: "Gerencie as empresas e a estrutura da plataforma.",
+            icon: ShieldCheck,
+            color: "blue"
+          }
+        ]
+      : [])
+  ];
+
+  const selected = visibleModules.find(
+    module => module.id === activeModule
+  );
 
   useEffect(() => {
     if (!database) {
@@ -327,429 +1028,4 @@ export default function App() {
     const paginaSalva = sessionStorage.getItem(chave);
 
     const paginaValida =
-      modules.some(module => module.id === paginaSalva) ||
-      (paginaSalva === "admin" && isPlatformAdmin) ||
-      (paginaSalva === "team-alerts" && isGestor);
-
-    setActiveModule(
-      paginaValida ? paginaSalva : "dashboard"
-    );
-  }, [
-    session?.user.id,
-    isPlatformAdmin,
-    verificandoPerfil,
-    companyRole
-  ]);
-
-  useEffect(() => {
-    if (
-      !session ||
-      verificandoAdmin ||
-      verificandoPerfil ||
-      !activeModule ||
-      companyRole === "technician" ||
-      companyRole === "client"
-    ) {
-      return;
-    }
-
-    const chave = `nivora_active_module_${session.user.id}`;
-    sessionStorage.setItem(chave, activeModule);
-  }, [
-    activeModule,
-    session?.user.id,
-    verificandoAdmin,
-    verificandoPerfil,
-    companyRole
-  ]);
-
-  useEffect(() => {
-    if (!isPlatformAdmin && activeModule === "admin") {
-      setActiveModule("dashboard");
-    }
-  }, [isPlatformAdmin, activeModule]);
-
-  useEffect(() => {
-    if (!isGestor && activeModule === "team-alerts") {
-      setActiveModule("dashboard");
-    }
-  }, [isGestor, activeModule]);
-
-  async function verificarSupabase() {
-    setTestando(true);
-    setResultado(null);
-
-    try {
-      const resposta = await testarConexao();
-      setResultado(resposta);
-    } catch {
-      setResultado({
-        conectado: false,
-        mensagem: "Não foi possível realizar o teste."
-      });
-    } finally {
-      setTestando(false);
-    }
-  }
-
-  async function sair() {
-    if (!database) return;
-
-    const { error } = await database.auth.signOut();
-
-    if (error) {
-      alert("Não foi possível encerrar a sessão.");
-      return;
-    }
-
-    if (session) {
-      sessionStorage.removeItem(
-        `nivora_active_module_${session.user.id}`
-      );
-    }
-
-    setActiveModule(null);
-    setCompanyRole(null);
-    setTecnico(null);
-  }
-
-  function concluirDefinicaoSenha() {
-    window.location.replace(window.location.pathname);
-  }
-
-  if (modoDefinirSenha) {
-    if (verificando) {
-      return (
-        <main className="app">
-          <div className="module-page">
-            <Database size={38} />
-            <h2>NIVORA</h2>
-            <p>Validando convite...</p>
-          </div>
-        </main>
-      );
-    }
-
-    return (
-      <DefinirSenha onConcluido={concluirDefinicaoSenha} />
-    );
-  }
-
-  if (
-    verificando ||
-    verificandoPerfil ||
-    verificandoAdmin ||
-    (
-      session !== null &&
-      activeModule === null &&
-      companyRole !== "technician" &&
-      companyRole !== "client"
-    )
-  ) {
-    return (
-      <main className="app">
-        <div className="module-page">
-          <Database size={38} />
-          <h2>NIVORA</h2>
-          <p>Verificando acesso...</p>
-        </div>
-      </main>
-    );
-  }
-
-  if (!session) {
-    return <Login />;
-  }
-
-  if (companyRole === "client") {
-    return (
-      <PainelCliente
-        session={session}
-        onSair={sair}
-      />
-    );
-  }
-
-  if (companyRole === "technician") {
-    if (!tecnico) {
-      return (
-        <main className="app">
-          <div className="module-page">
-            <h2>Acesso não concluído</h2>
-            <p>
-              Não foi possível localizar o cadastro de técnico
-              vinculado a esta conta.
-            </p>
-
-            <button
-              className="nav-button"
-              onClick={() => void sair()}
-            >
-              Sair
-            </button>
-          </div>
-        </main>
-      );
-    }
-
-    return (
-      <PainelTecnico
-        session={session}
-        tecnico={tecnico}
-        onSair={sair}
-      />
-    );
-  }
-
-  const visibleModules = [
-    ...modules,
-    ...(isGestor ? [managementAlertsModule] : []),
-    ...(isPlatformAdmin
-      ? [
-          {
-            id: "admin",
-            name: "NIVORA ADMIN",
-            description:
-              "Administração geral da plataforma e cadastro de empresas.",
-            icon: ShieldCheck
-          }
-        ]
-      : [])
-  ];
-
-  const selected = visibleModules.find(
-    module => module.id === activeModule
-  );
-
-  return (
-    <main className="app">
-      <aside className="sidebar">
-        <div className="brand">
-          <h1>NIVORA</h1>
-          <span>A memória técnica de cada elevador.</span>
-        </div>
-
-        <button
-          className="nav-button"
-          onClick={() => setActiveModule("dashboard")}
-        >
-          <Building2 size={19} />
-          Visão geral
-        </button>
-
-        <div className="menu-title">MÓDULOS</div>
-
-        {visibleModules.map(module => {
-          const Icon = module.icon;
-
-          return (
-            <button
-              key={module.id}
-              className={`nav-button ${
-                activeModule === module.id ? "active" : ""
-              }`}
-              onClick={() => setActiveModule(module.id)}
-            >
-              <Icon size={19} />
-              {module.name}
-            </button>
-          );
-        })}
-      </aside>
-
-      <section className="content">
-        <header className="topbar">
-          <div>
-            <span className="eyebrow">PLATAFORMA DE GESTÃO</span>
-            <h2>
-              {selected ? selected.name : "Visão geral"}
-            </h2>
-          </div>
-
-          <div className="user-profile">
-            <span>NV</span>
-
-            <div>
-              <strong>Olá, {primeiroNome}!</strong>
-              <small>Tenha um ótimo dia de trabalho!</small>
-              <small>{session.user.email}</small>
-              <small>
-                Perfil:{" "}
-                {companyRole ||
-                  (isPlatformAdmin
-                    ? "Administrador da plataforma"
-                    : "Usuário")}
-              </small>
-            </div>
-
-            <button
-              className="nav-button"
-              onClick={() => void sair()}
-            >
-              Sair
-            </button>
-          </div>
-        </header>
-
-        {activeModule === "admin" && isPlatformAdmin ? (
-          <Admin />
-        ) : activeModule === "team-alerts" && isGestor ? (
-          <AlertasGestao />
-        ) : activeModule === "connect" ? (
-          <>
-            <div className="card">
-              <h3>CONNECT — Gestão de equipamentos e clientes</h3>
-
-              <div
-                style={{
-                  display: "flex",
-                  gap: "10px",
-                  flexWrap: "wrap",
-                  marginTop: "14px"
-                }}
-              >
-                <button
-                  className={
-                    activeConnectPage === "clientes"
-                      ? "primary"
-                      : "nav-button"
-                  }
-                  onClick={() => setActiveConnectPage("clientes")}
-                >
-                  <Users size={18} />
-                  Clientes
-                </button>
-
-                <button
-                  className={
-                    activeConnectPage === "elevadores"
-                      ? "primary"
-                      : "nav-button"
-                  }
-                  onClick={() => setActiveConnectPage("elevadores")}
-                >
-                  <Building2 size={18} />
-                  Elevadores
-                </button>
-              </div>
-            </div>
-
-            {activeConnectPage === "clientes" ? (
-              <Clientes />
-            ) : (
-              <Elevadores />
-            )}
-          </>
-        ) : activeModule === "tech" ? (
-          <Tech />
-        ) : activeModule === "dashboard" ? (
-          <>
-            <div className="welcome">
-              <span>SEJA BEM-VINDO AO NIVORA</span>
-
-              <h2>Gestão inteligente de elevadores.</h2>
-
-              <p>
-                Uma plataforma para organizar informações,
-                acompanhar manutenções e preservar o histórico
-                técnico de cada elevador.
-              </p>
-            </div>
-
-            <div className="card">
-              <h3>
-                <Database size={20} />
-                Conexão com banco de dados
-              </h3>
-
-              <p>
-                Verifique se o Supabase está respondendo
-                às solicitações do NIVORA.
-              </p>
-
-              <button
-                className="primary"
-                onClick={verificarSupabase}
-                disabled={testando}
-              >
-                {testando
-                  ? "Testando conexão..."
-                  : "Testar conexão com Supabase"}
-              </button>
-
-              {resultado && (
-                <div
-                  style={{
-                    marginTop: 16,
-                    padding: 12,
-                    borderRadius: 8,
-                    background: resultado.conectado
-                      ? "#dcfce7"
-                      : "#fee2e2",
-                    color: resultado.conectado
-                      ? "#166534"
-                      : "#991b1b"
-                  }}
-                >
-                  <strong>
-                    {resultado.conectado
-                      ? "Conexão confirmada"
-                      : "Falha no teste"}
-                  </strong>
-
-                  <p>{resultado.mensagem}</p>
-                </div>
-              )}
-
-              <small>
-                Este teste verifica a comunicação com o Supabase.
-                Não cria nem modifica registros.
-              </small>
-            </div>
-
-            <h3 className="section-title">Seus módulos</h3>
-
-            <div className="module-grid">
-              {visibleModules.map(module => {
-                const Icon = module.icon;
-
-                return (
-                  <button
-                    className="module-card"
-                    key={module.id}
-                    onClick={() => setActiveModule(module.id)}
-                  >
-                    <Icon size={28} />
-
-                    <h3>{module.name}</h3>
-
-                    <p>{module.description}</p>
-
-                    <span>
-                      Acessar módulo <ArrowRight size={16} />
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </>
-        ) : (
-          <div className="module-page">
-            <ClipboardList size={38} />
-
-            <h2>{selected?.name}</h2>
-            <p>{selected?.description}</p>
-
-            <span className="development-status">
-              Módulo em desenvolvimento
-            </span>
-          </div>
-        )}
-
-        <footer>
-          NIVORA © 2026 — Plataforma de gestão de elevadores
-        </footer>
-      </section>
-    </main>
-  );
-}
+      visibleModules.some(module 
