@@ -11,7 +11,11 @@ import {
   Building2,
   Save,
   Search,
-  X
+  X,
+  UserPlus,
+  Mail,
+  CircleCheck,
+  Clock
 } from "lucide-react";
 
 interface Cliente {
@@ -22,6 +26,7 @@ interface Cliente {
   phone: string | null;
   email: string | null;
   address: string | null;
+  user_id: string | null;
 }
 
 const campoStyle = {
@@ -57,6 +62,8 @@ export default function Clientes() {
 
   const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState(false);
+  const [criandoAcesso, setCriandoAcesso] = useState<string | null>(null);
+
   const [erro, setErro] = useState("");
   const [mensagem, setMensagem] = useState("");
 
@@ -123,7 +130,7 @@ export default function Clientes() {
       const { data, error } = await database
         .from("clients")
         .select(
-          "id, name, client_type, document, phone, email, address"
+          "id, name, client_type, document, phone, email, address, user_id"
         )
         .eq("company_id", vinculo.company_id)
         .order("created_at", { ascending: false });
@@ -143,7 +150,7 @@ export default function Clientes() {
   }
 
   useEffect(() => {
-    carregarClientes();
+    void carregarClientes();
   }, []);
 
   async function cadastrarCliente(event: FormEvent<HTMLFormElement>) {
@@ -196,6 +203,83 @@ export default function Clientes() {
       );
     } finally {
       setSalvando(false);
+    }
+  }
+
+  async function criarAcesso(cliente: Cliente) {
+    if (!database) {
+      setErro("Banco de dados não configurado.");
+      return;
+    }
+
+    if (!cliente.email?.trim()) {
+      setErro(
+        "Este cliente não possui e-mail cadastrado. Atualize o cadastro antes de criar o acesso."
+      );
+      return;
+    }
+
+    if (cliente.user_id) {
+      setErro("Este cliente já possui uma conta vinculada.");
+      return;
+    }
+
+    const confirmar = window.confirm(
+      `Deseja criar o acesso ao NIVORA CLIENT para ${cliente.name}?\n\nO convite será enviado para ${cliente.email}.`
+    );
+
+    if (!confirmar) return;
+
+    setCriandoAcesso(cliente.id);
+    setErro("");
+    setMensagem("");
+
+    try {
+      const { data, error } = await database.functions.invoke(
+        "nivora-criar-acesso-cliente",
+        {
+          body: {
+            client_id: cliente.id
+          }
+        }
+      );
+
+      if (error) {
+        let detalhe = error.message;
+
+        try {
+          const contexto = (error as any).context;
+
+          if (contexto && typeof contexto.json === "function") {
+            const corpo = await contexto.json();
+            detalhe = corpo.error || detalhe;
+          }
+        } catch {
+          // Mantém a mensagem original.
+        }
+
+        throw new Error(detalhe);
+      }
+
+      if (!data?.success) {
+        throw new Error(
+          data?.error || "Não foi possível criar o acesso."
+        );
+      }
+
+      setMensagem(
+        data.message || "Convite enviado e acesso criado com sucesso!"
+      );
+
+      await carregarClientes();
+    } catch (error) {
+      setErro(
+        error instanceof Error
+          ? error.message
+          : "Não foi possível criar o acesso do cliente."
+      );
+    } finally {
+      setCriandoAcesso(null);
     }
   }
 
@@ -344,7 +428,7 @@ export default function Clientes() {
 
           <button
             className="nav-button"
-            onClick={carregarClientes}
+            onClick={() => void carregarClientes()}
             disabled={carregando}
           >
             <RefreshCw size={16} />
@@ -407,16 +491,92 @@ export default function Clientes() {
             </p>
 
             {clientesFiltrados.map(cliente => (
-              <div
-                className="card"
-                key={cliente.id}
-              >
+              <div className="card" key={cliente.id}>
                 <strong>{cliente.name}</strong>
                 <p>{cliente.client_type}</p>
-                {cliente.document && <p>Documento: {cliente.document}</p>}
-                {cliente.phone && <p>Telefone: {cliente.phone}</p>}
-                {cliente.email && <p>E-mail: {cliente.email}</p>}
-                {cliente.address && <p>Endereço: {cliente.address}</p>}
+
+                {cliente.document && (
+                  <p>Documento: {cliente.document}</p>
+                )}
+
+                {cliente.phone && (
+                  <p>Telefone: {cliente.phone}</p>
+                )}
+
+                {cliente.email && (
+                  <p>
+                    <Mail size={15} style={{ verticalAlign: "middle" }} />{" "}
+                    {cliente.email}
+                  </p>
+                )}
+
+                {cliente.address && (
+                  <p>Endereço: {cliente.address}</p>
+                )}
+
+                <div
+                  style={{
+                    marginTop: "14px",
+                    paddingTop: "12px",
+                    borderTop: "1px solid #e5e7eb"
+                  }}
+                >
+                  {cliente.user_id ? (
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "8px",
+                        color: "#15803d"
+                      }}
+                    >
+                      <CircleCheck size={18} />
+                      <strong>Acesso vinculado</strong>
+                    </div>
+                  ) : (
+                    <>
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "8px",
+                          color: "#b45309",
+                          marginBottom: "10px"
+                        }}
+                      >
+                        <Clock size={18} />
+                        <strong>Sem acesso ao portal</strong>
+                      </div>
+
+                      <button
+                        type="button"
+                        className="primary"
+                        disabled={
+                          !cliente.email?.trim() ||
+                          criandoAcesso !== null
+                        }
+                        onClick={() => void criarAcesso(cliente)}
+                      >
+                        <UserPlus size={18} />
+                        {criandoAcesso === cliente.id
+                          ? "Criando acesso..."
+                          : "Criar acesso ao portal"}
+                      </button>
+
+                      {!cliente.email?.trim() && (
+                        <small
+                          style={{
+                            display: "block",
+                            marginTop: "8px",
+                            color: "#b45309"
+                          }}
+                        >
+                          Cadastre um e-mail para liberar esta opção.
+                        </small>
+                      )}
+                    </>
+                  )}
+                </div>
               </div>
             ))}
           </>
