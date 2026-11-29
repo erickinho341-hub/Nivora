@@ -7,8 +7,7 @@ import {
   PlusCircle,
   RefreshCw,
   Building2,
-  Save,
-  Elevator as ElevatorIcon
+  Save
 } from "lucide-react";
 
 interface Cliente {
@@ -130,7 +129,9 @@ export default function Elevadores() {
     carregarDados();
   }, []);
 
-  async function cadastrarElevador(event: FormEvent<HTMLFormElement>) {
+  async function cadastrarElevador(
+    event: FormEvent<HTMLFormElement>
+  ) {
     event.preventDefault();
 
     if (!database || !companyId) {
@@ -292,7 +293,9 @@ export default function Elevadores() {
               <input
                 style={campoStyle}
                 value={identificacao}
-                onChange={event => setIdentificacao(event.target.value)}
+                onChange={event =>
+                  setIdentificacao(event.target.value)
+                }
                 placeholder="Ex.: Elevador social 01"
                 required
               />
@@ -335,7 +338,9 @@ export default function Elevadores() {
               <input
                 style={campoStyle}
                 value={numeroSerie}
-                onChange={event => setNumeroSerie(event.target.value)}
+                onChange={event =>
+                  setNumeroSerie(event.target.value)
+                }
                 placeholder="Número de série"
               />
             </div>
@@ -376,7 +381,7 @@ export default function Elevadores() {
           }}
         >
           <h3>
-            <ElevatorIcon size={20} />
+            <Building2 size={20} />
             Elevadores cadastrados
           </h3>
 
@@ -403,13 +408,19 @@ export default function Elevadores() {
                 <strong>{elevador.identification}</strong>
                 <p>Cliente: {nomeCliente(elevador.client_id)}</p>
                 <p>Tipo: {nomeTipo(elevador.elevator_type)}</p>
+
                 {elevador.manufacturer && (
                   <p>Fabricante: {elevador.manufacturer}</p>
                 )}
-                {elevador.model && <p>Modelo: {elevador.model}</p>}
+
+                {elevador.model && (
+                  <p>Modelo: {elevador.model}</p>
+                )}
+
                 {elevador.serial_number && (
                   <p>Número de série: {elevador.serial_number}</p>
                 )}
+
                 <p>Estado: {nomeStatus(elevador.status)}</p>
               </div>
             ))}
