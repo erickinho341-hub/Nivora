@@ -592,93 +592,98 @@ export default function PainelTecnico({
             Nenhuma atividade cadastrada.
           </p>
         ) : (
-          categorias.map(categoria => (
-            <div key={categoria} style={categoriaBloco}>
-              <h5 style={categoriaTitulo}>{categoria}</h5>
+          <div style={areaChecklist}>
+            {categorias.map(categoria => (
+              <div key={categoria} style={categoriaBloco}>
+                <h5 style={categoriaTitulo}>{categoria}</h5>
 
-              {checklistItens
-                .filter(item => item.category === categoria)
-                .map(item => {
-                  const registro = resultados.find(
-                    resultado =>
-                      resultado.plan_item_id === visita.id &&
-                      resultado.checklist_item_id === item.id
-                  );
+                {checklistItens
+                  .filter(item => item.category === categoria)
+                  .map(item => {
+                    const registro = resultados.find(
+                      resultado =>
+                        resultado.plan_item_id === visita.id &&
+                        resultado.checklist_item_id === item.id
+                    );
 
-                  const chave = `${visita.id}-${item.id}`;
-                  const bloqueado =
-                    visita.status !== "in_progress" ||
-                    salvandoItem === chave;
+                    const chave = `${visita.id}-${item.id}`;
+                    const bloqueado =
+                      visita.status !== "in_progress" ||
+                      salvandoItem === chave;
 
-                  return (
-                    <div key={item.id} style={atividadeBloco}>
-                      <strong style={atividadeNome}>
-                        {item.description}
-                      </strong>
+                    return (
+                      <div key={item.id} style={atividadeBloco}>
+                        <strong style={atividadeNome}>
+                          {item.description}
+                        </strong>
 
-                      {item.frequency && (
-                        <small style={textoSecundario}>
-                          Frequência: {item.frequency}
-                        </small>
-                      )}
+                        {item.frequency && (
+                          <small style={textoSecundario}>
+                            Frequência: {item.frequency}
+                          </small>
+                        )}
 
-                      <div style={opcoesMarcacao}>
-                        {([
-                          ["performed", "Realizado"],
-                          ["not_performed", "Não realizado"],
-                          ["not_applicable", "Não se aplica"]
-                        ] as [Resultado, string][]).map(([valor, rotulo]) => (
-                          <button
-                            key={valor}
-                            type="button"
-                            disabled={bloqueado}
-                            onClick={() =>
-                              void salvarMarcacao(visita, item, valor)
-                            }
-                            style={{
-                              ...botaoMarcacao,
-                              background:
-                                registro?.result === valor
-                                  ? valor === "performed"
-                                    ? "#dcfce7"
-                                    : valor === "not_performed"
-                                      ? "#fee2e2"
-                                      : "#e0e7ff"
-                                  : "#ffffff",
-                              borderColor:
-                                registro?.result === valor
-                                  ? valor === "performed"
-                                    ? "#16a34a"
-                                    : valor === "not_performed"
-                                      ? "#dc2626"
-                                      : "#6366f1"
-                                  : "#cbd5e1",
-                              color:
-                                registro?.result === valor
-                                  ? "#1e293b"
-                                  : "#475569",
-                              opacity: bloqueado ? 0.65 : 1
-                            }}
-                          >
-                            {salvandoItem === chave &&
-                            registro?.result === valor
-                              ? "Salvando..."
-                              : rotulo}
-                          </button>
-                        ))}
+                        <div style={opcoesMarcacao}>
+                          {([
+                            ["performed", "Realizado"],
+                            ["not_performed", "Não realizado"],
+                            ["not_applicable", "Não se aplica"]
+                          ] as [Resultado, string][]).map(([valor, rotulo]) => (
+                            <button
+                              key={valor}
+                              type="button"
+                              disabled={bloqueado}
+                              onClick={() =>
+                                void salvarMarcacao(visita, item, valor)
+                              }
+                              style={{
+                                ...botaoMarcacao,
+                                background:
+                                  registro?.result === valor
+                                    ? valor === "performed"
+                                      ? "#dcfce7"
+                                      : valor === "not_performed"
+                                        ? "#fee2e2"
+                                        : "#e0e7ff"
+                                    : "#ffffff",
+                                borderColor:
+                                  registro?.result === valor
+                                    ? valor === "performed"
+                                      ? "#16a34a"
+                                      : valor === "not_performed"
+                                        ? "#dc2626"
+                                        : "#6366f1"
+                                    : "#cbd5e1",
+                                color:
+                                  registro?.result === valor
+                                    ? "#1e293b"
+                                    : "#475569",
+                                opacity: bloqueado ? 0.65 : 1
+                              }}
+                            >
+                              {rotulo}
+                            </button>
+                          ))}
+                        </div>
+
+                        {salvandoItem === chave && (
+                          <small style={textoSecundario}>
+                            Salvando marcação...
+                          </small>
+                        )}
+
+                        {registro && (
+                          <small style={marcacaoSalva}>
+                            <CircleCheck size={13} />
+                            {textoResultado(registro.result)}
+                          </small>
+                        )}
                       </div>
-
-                      {registro && (
-                        <small style={marcacaoSalva}>
-                          <CircleCheck size={13} />
-                          {textoResultado(registro.result)}
-                        </small>
-                      )}
-                    </div>
-                  );
-                })}
-            </div>
-          ))
+                    );
+                  })}
+              </div>
+            ))}
+          </div>
         )}
       </section>
     );
@@ -1019,9 +1024,18 @@ const listaCartoes: CSSProperties = {
   display: "flex",
   flexDirection: "column",
   gap: 12,
-  maxHeight: 620,
+  maxHeight: 900,
   overflowY: "auto",
+  overscrollBehavior: "contain",
   padding: 2
+};
+
+const areaChecklist: CSSProperties = {
+  maxHeight: 680,
+  overflowY: "auto",
+  overscrollBehavior: "contain",
+  padding: "0 5px 8px 0",
+  scrollbarWidth: "thin"
 };
 
 const cartaoManutencao: CSSProperties = {
@@ -1117,20 +1131,24 @@ const atividadeNome: CSSProperties = {
 
 const opcoesMarcacao: CSSProperties = {
   display: "flex",
-  flexWrap: "wrap",
-  gap: 7,
-  marginTop: 10
+  flexWrap: "nowrap",
+  gap: 5,
+  marginTop: 9,
+  width: "100%"
 };
 
 const botaoMarcacao: CSSProperties = {
-  flex: "1 1 100px",
-  minHeight: 38,
-  padding: "8px 9px",
+  flex: "1 1 0",
+  minWidth: 0,
+  minHeight: 34,
+  padding: "6px 3px",
   border: "1px solid #cbd5e1",
-  borderRadius: 8,
-  fontSize: 11,
+  borderRadius: 7,
+  fontSize: 9,
+  lineHeight: 1.2,
   fontWeight: 600,
-  cursor: "pointer"
+  cursor: "pointer",
+  whiteSpace: "normal"
 };
 
 const marcacaoSalva: CSSProperties = {
