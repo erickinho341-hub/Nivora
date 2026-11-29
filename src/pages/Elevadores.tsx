@@ -76,18 +76,37 @@ const TAMANHO_MAXIMO = 5 * 1024 * 1024;
 const estilos = `
 .nivora-elevadores {
   width: 100%;
+  min-width: 0;
   color: #e5edf8;
+  background: transparent !important;
+  box-sizing: border-box;
+  font-family: 'DM Sans', sans-serif;
+}
+
+.nivora-elevadores *,
+.nivora-elevadores *::before,
+.nivora-elevadores *::after {
   box-sizing: border-box;
 }
 
-.nivora-elevadores * {
-  box-sizing: border-box;
+/* Corrige o fundo branco herdado do layout antigo */
+
+.module-page.nivora-elevadores {
+  background: transparent !important;
+  color: #e5edf8 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  width: 100%;
+  min-width: 0;
+  box-shadow: none !important;
+  border: 0 !important;
 }
 
+.nivora-elevadores h1,
 .nivora-elevadores h2,
 .nivora-elevadores h3,
 .nivora-elevadores h4 {
-  color: #f1f6ff;
+  color: #f1f6ff !important;
 }
 
 .nivora-elevadores p,
@@ -96,13 +115,26 @@ const estilos = `
   line-height: 1.6;
 }
 
+/* Cartões */
+
 .nivora-elevadores .nv-card {
-  background: linear-gradient(145deg, #12243b, #0d1b2e);
+  background: linear-gradient(145deg, #12243b, #0d1b2e) !important;
+  color: #e5edf8 !important;
   border: 1px solid #263f5c;
   border-radius: 17px;
   padding: 20px;
   margin: 0 0 18px;
   box-shadow: 0 8px 24px rgba(0,0,0,.15);
+  min-width: 0;
+}
+
+.nivora-elevadores .nv-item {
+  background: #0c1b30 !important;
+  color: #e5edf8 !important;
+  border: 1px solid #294563;
+  border-radius: 13px;
+  padding: 16px;
+  margin-top: 12px;
   min-width: 0;
 }
 
@@ -118,6 +150,8 @@ const estilos = `
   color: #20bde5;
   flex-shrink: 0;
 }
+
+/* Campos */
 
 .nivora-elevadores .nv-field {
   display: grid;
@@ -136,8 +170,8 @@ const estilos = `
 .nivora-elevadores textarea {
   width: 100%;
   padding: 12px 13px;
-  background: #09172a;
-  color: #f1f6ff;
+  background: #09172a !important;
+  color: #f1f6ff !important;
   border: 1px solid #304968;
   border-radius: 10px;
   font-size: 14px;
@@ -160,6 +194,8 @@ const estilos = `
   background: #102139;
   color: #f1f6ff;
 }
+
+/* Botões */
 
 .nivora-elevadores .nv-primary {
   display: inline-flex;
@@ -202,24 +238,7 @@ const estilos = `
   cursor: not-allowed;
 }
 
-.nivora-elevadores .nv-item {
-  background: #0c1b30;
-  border: 1px solid #294563;
-  border-radius: 13px;
-  padding: 16px;
-  margin-top: 12px;
-  min-width: 0;
-}
-
-.nivora-elevadores .nv-clickable {
-  cursor: pointer;
-  transition: border-color .2s, transform .2s;
-}
-
-.nivora-elevadores .nv-clickable:hover {
-  border-color: #20bde5;
-  transform: translateY(-1px);
-}
+/* Estados */
 
 .nivora-elevadores .nv-error {
   background: #451e2a;
@@ -255,7 +274,7 @@ const estilos = `
 }
 
 .nivora-elevadores .nv-summary-item {
-  background: #09172a;
+  background: #09172a !important;
   border: 1px solid #263f5c;
   padding: 13px;
   border-radius: 11px;
@@ -281,6 +300,8 @@ const estilos = `
   background: #29415d;
   margin: 18px 0;
 }
+
+/* Pesquisa */
 
 .nivora-elevadores .nv-search {
   position: relative;
@@ -310,6 +331,8 @@ const estilos = `
   cursor: pointer;
 }
 
+/* Fotos */
+
 .nivora-elevadores .nv-photo-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
@@ -318,7 +341,7 @@ const estilos = `
 }
 
 .nivora-elevadores .nv-photo {
-  background: #09172a;
+  background: #09172a !important;
   border: 1px solid #304968;
   border-radius: 11px;
   padding: 9px;
@@ -336,6 +359,8 @@ const estilos = `
   font-size: 12px;
   overflow-wrap: anywhere;
 }
+
+/* Emergências */
 
 .nivora-elevadores .nv-emergency {
   background: #451e2a;
@@ -368,18 +393,12 @@ const estilos = `
   .nivora-elevadores .nv-topline {
     align-items: flex-start;
   }
+
+  .nivora-elevadores .nv-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 `;
-
-const campoStyle: React.CSSProperties = {
-  width: "100%",
-  padding: "12px 13px",
-  border: "1px solid #304968",
-  borderRadius: "10px",
-  background: "#09172a",
-  color: "#f1f6ff",
-  fontSize: "14px"
-};
 
 function formatarData(data: string) {
   return new Date(data).toLocaleString("pt-BR", {
@@ -636,7 +655,7 @@ export default function Elevadores() {
   }
 
   useEffect(() => {
-    carregarDados();
+    void carregarDados();
   }, []);
 
   async function abrirFicha(elevador: Elevador) {
