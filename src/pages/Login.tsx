@@ -1,5 +1,5 @@
-
-import { useState, FormEvent } from "react";
+import { useState } from "react";
+import type { FormEvent } from "react";
 import { database } from "../lib/database";
 import { Database, LockKeyhole, Mail } from "lucide-react";
 
