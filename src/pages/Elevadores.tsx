@@ -14,7 +14,8 @@ import {
   History,
   CalendarDays,
   UserRound,
-  FileText
+  FileText,
+  AlertTriangle
 } from "lucide-react";
 
 interface Cliente {
@@ -132,9 +133,16 @@ export default function Elevadores() {
   const [ocorrencias, setOcorrencias] = useState<Ocorrencia[]>([]);
   const [ordens, setOrdens] = useState<OrdemManutencao[]>([]);
 
+  const [tipoOcorrencia, setTipoOcorrencia] = useState(
+    "Falha intermitente"
+  );
+  const [descricaoOcorrencia, setDescricaoOcorrencia] = useState("");
+
   const [carregando, setCarregando] = useState(true);
   const [carregandoFicha, setCarregandoFicha] = useState(false);
   const [salvando, setSalvando] = useState(false);
+  const [salvandoOcorrencia, setSalvandoOcorrencia] = useState(false);
+
   const [erro, setErro] = useState("");
   const [mensagem, setMensagem] = useState("");
 
@@ -214,12 +222,13 @@ export default function Elevadores() {
   }, []);
 
   async function abrirFicha(elevador: Elevador) {
-    if (!database) return;
+    if (!database || !companyId) return;
 
     setElevadorSelecionado(elevador);
     setOcorrencias([]);
     setOrdens([]);
     setErro("");
+    setMensagem("");
     setCarregandoFicha(true);
 
     try {
@@ -254,6 +263,54 @@ export default function Elevadores() {
       );
     } finally {
       setCarregandoFicha(false);
+    }
+  }
+
+  async function registrarOcorrencia(
+    event: FormEvent<HTMLFormElement>
+  ) {
+    event.preventDefault();
+
+    if (!database || !companyId || !elevadorSelecionado) {
+      setErro("Não foi possível identificar o elevador.");
+      return;
+    }
+
+    if (!descricaoOcorrencia.trim()) {
+      setErro("Descreva a ocorrência.");
+      return;
+    }
+
+    setSalvandoOcorrencia(true);
+    setErro("");
+    setMensagem("");
+
+    try {
+      const { error } = await database
+        .from("technical_events")
+        .insert({
+          company_id: companyId,
+          client_id: elevadorSelecionado.client_id,
+          elevator_id: elevadorSelecionado.id,
+          event_type: tipoOcorrencia,
+          description: descricaoOcorrencia.trim()
+        });
+
+      if (error) throw error;
+
+      setDescricaoOcorrencia("");
+      setTipoOcorrencia("Falha intermitente");
+      setMensagem("Ocorrência registrada com sucesso!");
+
+      await abrirFicha(elevadorSelecionado);
+    } catch (error) {
+      setErro(
+        error instanceof Error
+          ? error.message
+          : "Não foi possível registrar a ocorrência."
+      );
+    } finally {
+      setSalvandoOcorrencia(false);
     }
   }
 
@@ -332,6 +389,7 @@ export default function Elevadores() {
           onClick={() => {
             setElevadorSelecionado(null);
             setErro("");
+            setMensagem("");
           }}
         >
           <ArrowLeft size={18} />
@@ -354,25 +412,11 @@ export default function Elevadores() {
             {nomeStatus(elevador.status)}
           </span>
 
-          <p>
-            Cliente: {nomeCliente(elevador.client_id)}
-          </p>
-
-          <p>
-            Tipo: {nomeTipo(elevador.elevator_type)}
-          </p>
-
-          <p>
-            Fabricante: {elevador.manufacturer || "Não informado"}
-          </p>
-
-          <p>
-            Modelo: {elevador.model || "Não informado"}
-          </p>
-
-          <p>
-            Número de série: {elevador.serial_number || "Não informado"}
-          </p>
+          <p>Cliente: {nomeCliente(elevador.client_id)}</p>
+          <p>Tipo: {nomeTipo(elevador.elevator_type)}</p>
+          <p>Fabricante: {elevador.manufacturer || "Não informado"}</p>
+          <p>Modelo: {elevador.model || "Não informado"}</p>
+          <p>Número de série: {elevador.serial_number || "Não informado"}</p>
         </div>
 
         {erro && (
@@ -388,6 +432,88 @@ export default function Elevadores() {
             {erro}
           </div>
         )}
+
+        {mensagem && (
+          <div
+            style={{
+              padding: "12px",
+              marginBottom: "16px",
+              borderRadius: "8px",
+              background: "#dcfce7",
+              color: "#166534"
+            }}
+          >
+            {mensagem}
+          </div>
+        )}
+
+        <div className="card">
+          <h3>
+            <AlertTriangle size={20} />
+            Registrar ocorrência
+          </h3>
+
+          <p>
+            Registre problemas relatados ou observados, inclusive
+            falhas intermitentes que já desapareceram.
+          </p>
+
+          <form
+            onSubmit={registrarOcorrencia}
+            style={{
+              display: "grid",
+              gap: "14px"
+            }}
+          >
+            <div>
+              <label>Tipo da ocorrência *</label>
+
+              <select
+                style={campoStyle}
+                value={tipoOcorrencia}
+                onChange={event => setTipoOcorrencia(event.target.value)}
+                required
+              >
+                <option value="Falha intermitente">Falha intermitente</option>
+                <option value="Parada do elevador">Parada do elevador</option>
+                <option value="Problema na porta">Problema na porta</option>
+                <option value="Ruído ou vibração">Ruído ou vibração</option>
+                <option value="Problema de nivelamento">Problema de nivelamento</option>
+                <option value="Relato de passageiro">Relato de passageiro</option>
+                <option value="Outro">Outro</option>
+              </select>
+            </div>
+
+            <div>
+              <label>Descrição da ocorrência *</label>
+
+              <textarea
+                style={{
+                  ...campoStyle,
+                  minHeight: "120px",
+                  resize: "vertical"
+                }}
+                value={descricaoOcorrencia}
+                onChange={event =>
+                  setDescricaoOcorrencia(event.target.value)
+                }
+                placeholder="Descreva o que aconteceu, quando foi percebido e as informações relatadas..."
+                required
+              />
+            </div>
+
+            <button
+              className="primary"
+              type="submit"
+              disabled={salvandoOcorrencia || carregandoFicha}
+            >
+              <Save size={18} />
+              {salvandoOcorrencia
+                ? "Registrando..."
+                : "Salvar ocorrência"}
+            </button>
+          </form>
+        </div>
 
         {carregandoFicha ? (
           <div className="card">
@@ -410,9 +536,7 @@ export default function Elevadores() {
                   {ocorrencias.map(ocorrencia => (
                     <div className="card" key={ocorrencia.id}>
                       <strong>{ocorrencia.event_type}</strong>
-
                       <p>{ocorrencia.description}</p>
-
                       <small>
                         {formatarData(ocorrencia.created_at)}
                       </small>
@@ -437,18 +561,9 @@ export default function Elevadores() {
                   {ordens.map(ordem => (
                     <div className="card" key={ordem.id}>
                       <strong>{ordem.title}</strong>
-
-                      <p>
-                        Tipo: {nomeStatus(ordem.type)}
-                      </p>
-
-                      <p>
-                        Situação: {nomeStatus(ordem.status)}
-                      </p>
-
-                      <p>
-                        Urgência: {ordem.urgency}
-                      </p>
+                      <p>Tipo: {nomeStatus(ordem.type)}</p>
+                      <p>Situação: {nomeStatus(ordem.status)}</p>
+                      <p>Urgência: {ordem.urgency}</p>
 
                       {ordem.description && (
                         <p>{ordem.description}</p>
@@ -679,14 +794,9 @@ export default function Elevadores() {
             {elevadores.map(elevador => (
               <div className="card" key={elevador.id}>
                 <strong>{elevador.identification}</strong>
-
                 <p>Cliente: {nomeCliente(elevador.client_id)}</p>
-
                 <p>Tipo: {nomeTipo(elevador.elevator_type)}</p>
-
-                <p>
-                  Estado: {nomeStatus(elevador.status)}
-                </p>
+                <p>Estado: {nomeStatus(elevador.status)}</p>
 
                 <button
                   className="primary"
