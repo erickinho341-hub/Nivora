@@ -7,7 +7,10 @@ import {
   Users,
   ShieldCheck,
   PlusCircle,
-  RefreshCw
+  RefreshCw,
+  Pencil,
+  X,
+  Save
 } from "lucide-react";
 
 import { database } from "../lib/database";
@@ -37,6 +40,7 @@ export default function Admin() {
   const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState(false);
   const [mostrarFormulario, setMostrarFormulario] = useState(false);
+  const [empresaEditando, setEmpresaEditando] = useState<string | null>(null);
   const [erro, setErro] = useState("");
   const [mensagem, setMensagem] = useState("");
 
@@ -45,6 +49,16 @@ export default function Admin() {
   const [telefone, setTelefone] = useState("");
   const [email, setEmail] = useState("");
   const [endereco, setEndereco] = useState("");
+
+  function limparFormulario() {
+    setNome("");
+    setCnpj("");
+    setTelefone("");
+    setEmail("");
+    setEndereco("");
+    setEmpresaEditando(null);
+    setMostrarFormulario(false);
+  }
 
   async function carregarEmpresas() {
     if (!database) {
@@ -80,7 +94,21 @@ export default function Admin() {
     carregarEmpresas();
   }, []);
 
-  async function cadastrarEmpresa(event: FormEvent<HTMLFormElement>) {
+  function iniciarEdicao(empresa: Empresa) {
+    setErro("");
+    setMensagem("");
+
+    setNome(empresa.name);
+    setCnpj(empresa.cnpj || "");
+    setTelefone(empresa.phone || "");
+    setEmail(empresa.email || "");
+    setEndereco(empresa.address || "");
+
+    setEmpresaEditando(empresa.id);
+    setMostrarFormulario(true);
+  }
+
+  async function salvarEmpresa(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (!database) {
@@ -97,35 +125,48 @@ export default function Admin() {
     setErro("");
     setMensagem("");
 
+    const dadosEmpresa = {
+      name: nome.trim(),
+      cnpj: cnpj.trim() || null,
+      phone: telefone.trim() || null,
+      email: email.trim() || null,
+      address: endereco.trim() || null
+    };
+
     try {
-      const { error } = await database
-        .from("companies")
-        .insert({
-          name: nome.trim(),
-          cnpj: cnpj.trim() || null,
-          phone: telefone.trim() || null,
-          email: email.trim() || null,
-          address: endereco.trim() || null
-        });
+      if (empresaEditando) {
+        const { data, error } = await database
+          .from("companies")
+          .update(dadosEmpresa)
+          .eq("id", empresaEditando)
+          .select("id");
 
-      if (error) throw error;
+        if (error) throw error;
 
-      setMensagem("Empresa cadastrada com sucesso!");
+        if (!data || data.length === 0) {
+          throw new Error(
+            "Nenhuma empresa foi alterada. Verifique sua permissão."
+          );
+        }
 
-      setNome("");
-      setCnpj("");
-      setTelefone("");
-      setEmail("");
-      setEndereco("");
+        setMensagem("Empresa atualizada com sucesso!");
+      } else {
+        const { error } = await database
+          .from("companies")
+          .insert(dadosEmpresa);
 
-      setMostrarFormulario(false);
+        if (error) throw error;
 
+        setMensagem("Empresa cadastrada com sucesso!");
+      }
+
+      limparFormulario();
       await carregarEmpresas();
     } catch (error) {
       setErro(
         error instanceof Error
           ? error.message
-          : "Não foi possível cadastrar a empresa."
+          : "Não foi possível salvar os dados."
       );
     } finally {
       setSalvando(false);
@@ -182,25 +223,42 @@ export default function Admin() {
 
         <button
           className="primary"
+          disabled={salvando}
           onClick={() => {
-            setErro("");
-            setMensagem("");
-            setMostrarFormulario(!mostrarFormulario);
+            if (mostrarFormulario) {
+              limparFormulario();
+            } else {
+              limparFormulario();
+              setErro("");
+              setMensagem("");
+              setMostrarFormulario(true);
+            }
           }}
         >
-          <PlusCircle size={18} />
-          {mostrarFormulario ? "Cancelar cadastro" : "Cadastrar empresa"}
+          {mostrarFormulario ? (
+            <X size={18} />
+          ) : (
+            <PlusCircle size={18} />
+          )}
+
+          {mostrarFormulario ? "Cancelar" : "Cadastrar empresa"}
         </button>
 
         {mostrarFormulario && (
           <form
-            onSubmit={cadastrarEmpresa}
+            onSubmit={salvarEmpresa}
             style={{
               marginTop: "20px",
               display: "grid",
               gap: "14px"
             }}
           >
+            <h3>
+              {empresaEditando
+                ? "Editar empresa"
+                : "Nova empresa"}
+            </h3>
+
             <div>
               <label>Nome da empresa *</label>
               <input
@@ -258,7 +316,21 @@ export default function Admin() {
               type="submit"
               disabled={salvando}
             >
-              {salvando ? "Salvando..." : "Salvar empresa"}
+              <Save size={18} />
+              {salvando
+                ? "Salvando..."
+                : empresaEditando
+                  ? "Salvar alterações"
+                  : "Salvar empresa"}
+            </button>
+
+            <button
+              className="nav-button"
+              type="button"
+              disabled={salvando}
+              onClick={limparFormulario}
+            >
+              Cancelar edição
             </button>
           </form>
         )}
@@ -302,7 +374,24 @@ export default function Admin() {
                   borderRadius: "8px"
                 }}
               >
-                <strong>{empresa.name}</strong>
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: "10px"
+                  }}
+                >
+                  <strong>{empresa.name}</strong>
+
+                  <button
+                    className="nav-button"
+                    onClick={() => iniciarEdicao(empresa)}
+                  >
+                    <Pencil size={16} />
+                    Editar
+                  </button>
+                </div>
 
                 {empresa.cnpj && <p>CNPJ: {empresa.cnpj}</p>}
                 {empresa.phone && <p>Telefone: {empresa.phone}</p>}
