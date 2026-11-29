@@ -1,9 +1,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
-
 import { database } from "../lib/database";
-
 import {
   Users,
   PlusCircle,
@@ -15,7 +13,14 @@ import {
   UserPlus,
   Mail,
   CircleCheck,
-  Clock
+  Clock,
+  Phone,
+  MapPin,
+  FileText,
+  AlertCircle,
+  CheckCircle2,
+  UserRound,
+  ChevronRight
 } from "lucide-react";
 
 interface Cliente {
@@ -29,16 +34,6 @@ interface Cliente {
   user_id: string | null;
 }
 
-const campoStyle = {
-  width: "100%",
-  padding: "12px",
-  border: "1px solid #d1d5db",
-  borderRadius: "8px",
-  marginTop: "6px",
-  boxSizing: "border-box" as const,
-  fontSize: "14px"
-};
-
 function normalizar(valor: string) {
   return valor
     .normalize("NFD")
@@ -46,6 +41,79 @@ function normalizar(valor: string) {
     .toLowerCase()
     .trim();
 }
+
+const tema = {
+  fundo: "#071426",
+  painel: "#0d2038",
+  painelClaro: "#112945",
+  borda: "rgba(148, 180, 215, 0.16)",
+  texto: "#f1f7ff",
+  secundario: "#9bb0c8",
+  azul: "#1688f8",
+  ciano: "#35d5e8"
+};
+
+const cardStyle = {
+  background: tema.painel,
+  border: `1px solid ${tema.borda}`,
+  borderRadius: "18px",
+  padding: "20px",
+  color: tema.texto,
+  boxShadow: "0 12px 30px rgba(0,0,0,0.12)"
+};
+
+const campoStyle = {
+  width: "100%",
+  padding: "12px 13px",
+  border: `1px solid ${tema.borda}`,
+  borderRadius: "10px",
+  marginTop: "7px",
+  boxSizing: "border-box" as const,
+  fontSize: "14px",
+  background: "#091b30",
+  color: tema.texto,
+  outline: "none"
+};
+
+const botaoPrimario = {
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: "8px",
+  padding: "12px 16px",
+  border: 0,
+  borderRadius: "10px",
+  background: "linear-gradient(135deg, #0879ee, #16a6e8)",
+  color: "#fff",
+  fontWeight: 700,
+  fontSize: "13px",
+  cursor: "pointer"
+};
+
+const botaoSecundario = {
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: "8px",
+  padding: "10px 13px",
+  border: `1px solid ${tema.borda}`,
+  borderRadius: "10px",
+  background: tema.painelClaro,
+  color: tema.texto,
+  fontWeight: 600,
+  fontSize: "12px",
+  cursor: "pointer"
+};
+
+const tituloSecao = {
+  display: "flex",
+  alignItems: "center",
+  gap: "9px",
+  color: tema.texto,
+  fontSize: "17px",
+  fontWeight: 750,
+  margin: "0 0 16px"
+};
 
 export default function Clientes() {
   const [clientes, setClientes] = useState<Cliente[]>([]);
@@ -59,6 +127,7 @@ export default function Clientes() {
   const [endereco, setEndereco] = useState("");
 
   const [pesquisa, setPesquisa] = useState("");
+  const [mostrarFormulario, setMostrarFormulario] = useState(false);
 
   const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState(false);
@@ -90,6 +159,9 @@ export default function Clientes() {
     });
   }, [clientes, pesquisa]);
 
+  const totalComAcesso = clientes.filter(cliente => cliente.user_id).length;
+  const totalSemAcesso = clientes.length - totalComAcesso;
+
   async function carregarClientes() {
     if (!database) {
       setErro("Banco de dados não configurado.");
@@ -110,12 +182,11 @@ export default function Clientes() {
         throw new Error("Usuário não autenticado.");
       }
 
-      const { data: vinculo, error: vinculoError } =
-        await database
-          .from("company_members")
-          .select("company_id")
-          .eq("user_id", user.id)
-          .maybeSingle();
+      const { data: vinculo, error: vinculoError } = await database
+        .from("company_members")
+        .select("company_id")
+        .eq("user_id", user.id)
+        .maybeSingle();
 
       if (vinculoError) throw vinculoError;
 
@@ -191,6 +262,7 @@ export default function Clientes() {
       setTelefone("");
       setEmail("");
       setEndereco("");
+      setMostrarFormulario(false);
 
       setMensagem("Cliente cadastrado com sucesso!");
 
@@ -300,174 +372,284 @@ export default function Clientes() {
   }
 
   return (
-    <section className="module-page">
-      <Users size={36} />
+    <section style={{ color: tema.texto, display: "flex", flexDirection: "column", gap: 20 }}>
+      <div style={{
+        padding: "22px",
+        borderRadius: 18,
+        border: "1px solid rgba(53,213,232,0.2)",
+        background: "linear-gradient(115deg, rgba(15,65,111,0.9), rgba(10,35,61,0.96))"
+      }}>
+        <div style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 10,
+          color: tema.ciano,
+          fontSize: 11,
+          fontWeight: 800,
+          letterSpacing: 1.5
+        }}>
+          <Users size={18} />
+          NIVORA CONNECT
+        </div>
 
-      <h2>Cadastro de clientes</h2>
+        <h2 style={{ fontSize: 23, margin: "10px 0 6px" }}>
+          Gestão de clientes
+        </h2>
 
-      <p>
-        Cadastre, pesquise e consulte os clientes atendidos pela sua empresa.
-      </p>
+        <p style={{ color: "#c0d5e9", fontSize: 13, margin: 0, lineHeight: 1.6 }}>
+          Organize os cadastros e gerencie o acesso dos clientes ao portal NIVORA CLIENT.
+        </p>
+      </div>
 
       {erro && (
-        <div
-          style={{
-            padding: "12px",
-            marginBottom: "16px",
-            borderRadius: "8px",
-            background: "#fee2e2",
-            color: "#991b1b"
-          }}
-        >
-          {erro}
+        <div style={{
+          ...cardStyle,
+          display: "flex",
+          alignItems: "flex-start",
+          gap: 10,
+          borderColor: "rgba(251,113,133,0.4)",
+          color: "#fda4af"
+        }}>
+          <AlertCircle size={19} />
+          <span>{erro}</span>
         </div>
       )}
 
       {mensagem && (
-        <div
-          style={{
-            padding: "12px",
-            marginBottom: "16px",
-            borderRadius: "8px",
-            background: "#dcfce7",
-            color: "#166534"
-          }}
-        >
-          {mensagem}
+        <div style={{
+          ...cardStyle,
+          display: "flex",
+          alignItems: "center",
+          gap: 10,
+          borderColor: "rgba(74,222,128,0.35)",
+          color: "#86efac"
+        }}>
+          <CheckCircle2 size={19} />
+          <span>{mensagem}</span>
         </div>
       )}
 
-      <div className="card">
-        <h3>
-          <PlusCircle size={20} />
-          Novo cliente
-        </h3>
-
-        <form
-          onSubmit={cadastrarCliente}
-          style={{
-            display: "grid",
-            gap: "14px"
-          }}
-        >
-          <div>
-            <label>Nome do cliente *</label>
-            <input
-              style={campoStyle}
-              value={nome}
-              onChange={event => setNome(event.target.value)}
-              placeholder="Nome do condomínio ou empresa"
-              required
-            />
+      <div style={{
+        display: "grid",
+        gridTemplateColumns: "repeat(auto-fit, minmax(145px, 1fr))",
+        gap: 12
+      }}>
+        <div style={cardStyle}>
+          <Users color={tema.ciano} size={22} />
+          <div style={{ fontSize: 27, fontWeight: 800, marginTop: 13 }}>
+            {carregando ? "—" : clientes.length}
           </div>
-
-          <div>
-            <label>Tipo de cliente</label>
-            <select
-              style={campoStyle}
-              value={tipo}
-              onChange={event => setTipo(event.target.value)}
-            >
-              <option>Condomínio</option>
-              <option>Empresa</option>
-              <option>Proprietário</option>
-              <option>Outro</option>
-            </select>
+          <div style={{ color: tema.secundario, fontSize: 12 }}>
+            Total de clientes
           </div>
+        </div>
 
-          <div>
-            <label>CPF ou CNPJ</label>
-            <input
-              style={campoStyle}
-              value={documento}
-              onChange={event => setDocumento(event.target.value)}
-              placeholder="Documento"
-            />
+        <div style={cardStyle}>
+          <CircleCheck color="#4ade80" size={22} />
+          <div style={{ fontSize: 27, fontWeight: 800, marginTop: 13 }}>
+            {carregando ? "—" : totalComAcesso}
           </div>
-
-          <div>
-            <label>Telefone</label>
-            <input
-              style={campoStyle}
-              value={telefone}
-              onChange={event => setTelefone(event.target.value)}
-              placeholder="Telefone"
-            />
+          <div style={{ color: tema.secundario, fontSize: 12 }}>
+            Com acesso ao portal
           </div>
+        </div>
 
-          <div>
-            <label>E-mail</label>
-            <input
-              style={campoStyle}
-              type="email"
-              value={email}
-              onChange={event => setEmail(event.target.value)}
-              placeholder="E-mail"
-            />
+        <div style={cardStyle}>
+          <Clock color="#fbbf24" size={22} />
+          <div style={{ fontSize: 27, fontWeight: 800, marginTop: 13 }}>
+            {carregando ? "—" : totalSemAcesso}
           </div>
-
-          <div>
-            <label>Endereço</label>
-            <input
-              style={campoStyle}
-              value={endereco}
-              onChange={event => setEndereco(event.target.value)}
-              placeholder="Endereço completo"
-            />
+          <div style={{ color: tema.secundario, fontSize: 12 }}>
+            Sem acesso ao portal
           </div>
-
-          <button
-            className="primary"
-            type="submit"
-            disabled={salvando || carregando || !companyId}
-          >
-            <Save size={18} />
-            {salvando ? "Salvando..." : "Cadastrar cliente"}
-          </button>
-        </form>
+        </div>
       </div>
 
-      <div className="card">
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            gap: "12px",
-            flexWrap: "wrap"
-          }}
-        >
-          <h3>
-            <Building2 size={20} />
-            Clientes cadastrados
-          </h3>
+      <div style={cardStyle}>
+        <div style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          gap: 12,
+          flexWrap: "wrap"
+        }}>
+          <div>
+            <h3 style={{ ...tituloSecao, marginBottom: 5 }}>
+              <PlusCircle color={tema.ciano} size={20} />
+              Novo cliente
+            </h3>
+            <p style={{ ...textoSecundario, margin: 0 }}>
+              Cadastre um condomínio, empresa ou proprietário.
+            </p>
+          </div>
 
           <button
-            className="nav-button"
+            type="button"
+            style={mostrarFormulario ? botaoSecundario : botaoPrimario}
+            onClick={() => {
+              setMostrarFormulario(valor => !valor);
+              setErro("");
+              setMensagem("");
+            }}
+          >
+            {mostrarFormulario ? <X size={17} /> : <PlusCircle size={17} />}
+            {mostrarFormulario ? "Fechar formulário" : "Cadastrar cliente"}
+          </button>
+        </div>
+
+        {mostrarFormulario && (
+          <form
+            onSubmit={cadastrarCliente}
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+              gap: 15,
+              marginTop: 22,
+              paddingTop: 20,
+              borderTop: `1px solid ${tema.borda}`
+            }}
+          >
+            <div>
+              <label style={{ fontSize: 12, color: tema.secundario }}>
+                Nome do cliente *
+              </label>
+              <input
+                style={campoStyle}
+                value={nome}
+                onChange={event => setNome(event.target.value)}
+                placeholder="Nome do condomínio ou empresa"
+                required
+              />
+            </div>
+
+            <div>
+              <label style={{ fontSize: 12, color: tema.secundario }}>
+                Tipo de cliente
+              </label>
+              <select
+                style={campoStyle}
+                value={tipo}
+                onChange={event => setTipo(event.target.value)}
+              >
+                <option>Condomínio</option>
+                <option>Empresa</option>
+                <option>Proprietário</option>
+                <option>Outro</option>
+              </select>
+            </div>
+
+            <div>
+              <label style={{ fontSize: 12, color: tema.secundario }}>
+                CPF ou CNPJ
+              </label>
+              <input
+                style={campoStyle}
+                value={documento}
+                onChange={event => setDocumento(event.target.value)}
+                placeholder="Documento"
+              />
+            </div>
+
+            <div>
+              <label style={{ fontSize: 12, color: tema.secundario }}>
+                Telefone
+              </label>
+              <input
+                style={campoStyle}
+                value={telefone}
+                onChange={event => setTelefone(event.target.value)}
+                placeholder="Telefone"
+              />
+            </div>
+
+            <div>
+              <label style={{ fontSize: 12, color: tema.secundario }}>
+                E-mail
+              </label>
+              <input
+                style={campoStyle}
+                type="email"
+                value={email}
+                onChange={event => setEmail(event.target.value)}
+                placeholder="E-mail"
+              />
+            </div>
+
+            <div>
+              <label style={{ fontSize: 12, color: tema.secundario }}>
+                Endereço
+              </label>
+              <input
+                style={campoStyle}
+                value={endereco}
+                onChange={event => setEndereco(event.target.value)}
+                placeholder="Endereço completo"
+              />
+            </div>
+
+            <div style={{ gridColumn: "1 / -1" }}>
+              <button
+                type="submit"
+                style={{
+                  ...botaoPrimario,
+                  width: "100%",
+                  opacity: salvando || carregando || !companyId ? 0.6 : 1
+                }}
+                disabled={salvando || carregando || !companyId}
+              >
+                <Save size={17} />
+                {salvando ? "Salvando cliente..." : "Salvar cadastro"}
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+
+      <div style={cardStyle}>
+        <div style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          gap: 12,
+          flexWrap: "wrap"
+        }}>
+          <div>
+            <h3 style={{ ...tituloSecao, marginBottom: 5 }}>
+              <Building2 color={tema.ciano} size={20} />
+              Clientes cadastrados
+            </h3>
+            <p style={{ ...textoSecundario, margin: 0 }}>
+              Consulte os registros vinculados à sua empresa.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            style={botaoSecundario}
             onClick={() => void carregarClientes()}
             disabled={carregando}
           >
-            <RefreshCw size={16} />
+            <RefreshCw size={15} />
             Atualizar
           </button>
         </div>
 
-        <div style={{ marginTop: "16px", position: "relative" }}>
+        <div style={{ marginTop: 18, position: "relative" }}>
           <Search
-            size={19}
+            size={18}
             style={{
               position: "absolute",
-              left: "12px",
-              top: "19px",
-              color: "#64748b"
+              left: 13,
+              top: 16,
+              color: tema.secundario
             }}
           />
 
           <input
             style={{
               ...campoStyle,
-              paddingLeft: "40px",
-              paddingRight: pesquisa ? "40px" : "12px"
+              paddingLeft: 42,
+              paddingRight: pesquisa ? 42 : 13
             }}
             value={pesquisa}
             onChange={event => setPesquisa(event.target.value)}
@@ -481,12 +663,13 @@ export default function Clientes() {
               onClick={() => setPesquisa("")}
               style={{
                 position: "absolute",
-                right: "8px",
-                top: "12px",
-                border: "none",
+                right: 8,
+                top: 8,
+                border: 0,
                 background: "transparent",
+                color: tema.secundario,
                 cursor: "pointer",
-                padding: "8px"
+                padding: 8
               }}
             >
               <X size={17} />
@@ -494,110 +677,198 @@ export default function Clientes() {
           )}
         </div>
 
+        <p style={{ ...textoSecundario, marginTop: 13 }}>
+          {carregando
+            ? "Carregando clientes..."
+            : `Exibindo ${clientesFiltrados.length} de ${clientes.length} clientes`}
+        </p>
+
         {carregando ? (
-          <p>Carregando clientes...</p>
+          <div style={{ padding: 25, textAlign: "center", color: tema.secundario }}>
+            <RefreshCw size={22} />
+            <p>Carregando registros...</p>
+          </div>
         ) : clientes.length === 0 ? (
-          <p>Nenhum cliente cadastrado nesta empresa.</p>
+          <div style={{ padding: 25, textAlign: "center", color: tema.secundario }}>
+            <Users size={28} />
+            <p>Nenhum cliente cadastrado nesta empresa.</p>
+          </div>
         ) : clientesFiltrados.length === 0 ? (
-          <p>Nenhum cliente encontrado para essa pesquisa.</p>
+          <div style={{ padding: 25, textAlign: "center", color: tema.secundario }}>
+            <Search size={28} />
+            <p>Nenhum cliente encontrado para essa pesquisa.</p>
+          </div>
         ) : (
-          <>
-            <p>
-              Exibindo {clientesFiltrados.length} de {clientes.length} clientes
-            </p>
-
+          <div style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))",
+            gap: 13,
+            marginTop: 12
+          }}>
             {clientesFiltrados.map(cliente => (
-              <div className="card" key={cliente.id}>
-                <strong>{cliente.name}</strong>
-                <p>{cliente.client_type}</p>
+              <article
+                key={cliente.id}
+                style={{
+                  background: tema.painelClaro,
+                  border: `1px solid ${tema.borda}`,
+                  borderRadius: 14,
+                  padding: 16,
+                  minWidth: 0
+                }}
+              >
+                <div style={{
+                  display: "flex",
+                  alignItems: "flex-start",
+                  gap: 11
+                }}>
+                  <div style={{
+                    width: 40,
+                    height: 40,
+                    flexShrink: 0,
+                    display: "grid",
+                    placeItems: "center",
+                    borderRadius: 12,
+                    background: "rgba(53,213,232,0.12)",
+                    color: tema.ciano
+                  }}>
+                    <Building2 size={20} />
+                  </div>
 
-                {cliente.document && (
-                  <p>Documento: {cliente.document}</p>
-                )}
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <strong style={{
+                      display: "block",
+                      fontSize: 14,
+                      overflowWrap: "anywhere"
+                    }}>
+                      {cliente.name}
+                    </strong>
+                    <span style={{
+                      display: "inline-block",
+                      marginTop: 6,
+                      color: tema.ciano,
+                      fontSize: 11,
+                      fontWeight: 700
+                    }}>
+                      {cliente.client_type}
+                    </span>
+                  </div>
+                </div>
 
-                {cliente.phone && (
-                  <p>Telefone: {cliente.phone}</p>
-                )}
+                <div style={{
+                  display: "grid",
+                  gap: 9,
+                  marginTop: 16,
+                  paddingTop: 14,
+                  borderTop: `1px solid ${tema.borda}`,
+                  color: "#c4d4e5",
+                  fontSize: 12
+                }}>
+                  {cliente.document && (
+                    <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                      <FileText size={15} color={tema.secundario} />
+                      <span>Documento: {cliente.document}</span>
+                    </div>
+                  )}
 
-                {cliente.email && (
-                  <p>
-                    <Mail size={15} style={{ verticalAlign: "middle" }} />{" "}
-                    {cliente.email}
-                  </p>
-                )}
+                  {cliente.phone && (
+                    <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                      <Phone size={15} color={tema.secundario} />
+                      <span>{cliente.phone}</span>
+                    </div>
+                  )}
 
-                {cliente.address && (
-                  <p>Endereço: {cliente.address}</p>
-                )}
+                  {cliente.email && (
+                    <div style={{ display: "flex", gap: 8, alignItems: "center", minWidth: 0 }}>
+                      <Mail size={15} color={tema.secundario} />
+                      <span style={{ overflowWrap: "anywhere" }}>{cliente.email}</span>
+                    </div>
+                  )}
 
-                <div
-                  style={{
-                    marginTop: "14px",
-                    paddingTop: "12px",
-                    borderTop: "1px solid #e5e7eb"
-                  }}
-                >
+                  {cliente.address && (
+                    <div style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
+                      <MapPin size={15} color={tema.secundario} />
+                      <span style={{ overflowWrap: "anywhere" }}>{cliente.address}</span>
+                    </div>
+                  )}
+                </div>
+
+                <div style={{
+                  marginTop: 16,
+                  paddingTop: 13,
+                  borderTop: `1px solid ${tema.borda}`
+                }}>
                   {cliente.user_id ? (
-                    <div
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "8px",
-                        color: "#15803d"
-                      }}
-                    >
-                      <CircleCheck size={18} />
-                      <strong>Acesso vinculado</strong>
+                    <div style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 8,
+                      color: "#86efac",
+                      fontSize: 12,
+                      fontWeight: 700
+                    }}>
+                      <CircleCheck size={17} />
+                      Acesso vinculado ao portal
                     </div>
                   ) : (
                     <>
-                      <div
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: "8px",
-                          color: "#b45309",
-                          marginBottom: "10px"
-                        }}
-                      >
-                        <Clock size={18} />
-                        <strong>Sem acesso ao portal</strong>
+                      <div style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 8,
+                        color: "#fbbf24",
+                        fontSize: 12,
+                        fontWeight: 700,
+                        marginBottom: 11
+                      }}>
+                        <Clock size={17} />
+                        Sem acesso ao portal
                       </div>
 
                       <button
                         type="button"
-                        className="primary"
+                        style={{
+                          ...botaoPrimario,
+                          width: "100%",
+                          opacity: !cliente.email?.trim() || criandoAcesso !== null ? 0.55 : 1
+                        }}
                         disabled={
                           !cliente.email?.trim() ||
                           criandoAcesso !== null
                         }
                         onClick={() => void criarAcesso(cliente)}
                       >
-                        <UserPlus size={18} />
+                        <UserPlus size={16} />
                         {criandoAcesso === cliente.id
                           ? "Criando acesso..."
                           : "Criar acesso ao portal"}
+                        {criandoAcesso !== cliente.id && <ChevronRight size={15} />}
                       </button>
 
                       {!cliente.email?.trim() && (
-                        <small
-                          style={{
-                            display: "block",
-                            marginTop: "8px",
-                            color: "#b45309"
-                          }}
-                        >
+                        <small style={{
+                          display: "block",
+                          marginTop: 9,
+                          color: "#fbbf24",
+                          fontSize: 11,
+                          lineHeight: 1.5
+                        }}>
                           Cadastre um e-mail para liberar esta opção.
                         </small>
                       )}
                     </>
                   )}
                 </div>
-              </div>
+              </article>
             ))}
-          </>
+          </div>
         )}
       </div>
     </section>
   );
 }
+
+const textoSecundario = {
+  color: tema.secundario,
+  fontSize: 12,
+  lineHeight: 1.6
+};
