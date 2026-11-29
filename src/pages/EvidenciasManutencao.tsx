@@ -1,6 +1,12 @@
 
 import { useEffect, useState, type ChangeEvent } from "react";
-import { ImagePlus, Video, Trash2, RefreshCw, Upload } from "lucide-react";
+import {
+  ImagePlus,
+  Video,
+  Trash2,
+  RefreshCw,
+  Upload
+} from "lucide-react";
 import { database } from "../lib/database";
 
 type Evidencia = {
@@ -23,6 +29,7 @@ type Props = {
 };
 
 const BUCKET = "nivora-manutencoes";
+
 const LIMITE_FOTO = 5 * 1024 * 1024;
 const LIMITE_VIDEO = 25 * 1024 * 1024;
 const DURACAO_MAXIMA = 30;
@@ -33,6 +40,14 @@ function formatarTamanho(bytes: number) {
   }
 
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function mensagemErro(error: unknown): string {
+  if (error && typeof error === "object" && "message" in error) {
+    return String(error.message);
+  }
+
+  return String(error);
 }
 
 function verificarDuracaoVideo(file: File): Promise<number> {
@@ -50,19 +65,13 @@ function verificarDuracaoVideo(file: File): Promise<number> {
 
     video.onerror = () => {
       URL.revokeObjectURL(url);
-      reject(new Error(`Não foi possível ler o vídeo ${file.name}.`));
+      reject(
+        new Error(`Não foi possível ler o vídeo ${file.name}.`)
+      );
     };
 
     video.src = url;
   });
-}
-
-function mensagemErro(error: unknown): string {
-  if (error && typeof error === "object" && "message" in error) {
-    return String(error.message);
-  }
-
-  return String(error);
 }
 
 export default function EvidenciasManutencao({
@@ -73,17 +82,23 @@ export default function EvidenciasManutencao({
   const [carregando, setCarregando] = useState(true);
   const [enviando, setEnviando] = useState(false);
   const [excluindoId, setExcluindoId] = useState<string | null>(null);
+
   const [erro, setErro] = useState("");
   const [mensagem, setMensagem] = useState("");
 
   async function carregarEvidencias() {
-    if (!database || !companyId || !visitaId) return;
+    const client = database;
+
+    if (!client || !companyId || !visitaId) {
+      setCarregando(false);
+      return;
+    }
 
     setCarregando(true);
     setErro("");
 
     try {
-      const { data, error } = await database
+      const { data, error } = await client
         .from("maintenance_media")
         .select("*")
         .eq("company_id", companyId)
@@ -96,21 +111,30 @@ export default function EvidenciasManutencao({
 
       const comUrls = await Promise.all(
         registros.map(async item => {
-          const { data: arquivo, error: erroUrl } = await database.storage
-            .from(BUCKET)
-            .createSignedUrl(item.storage_path, 3600);
+          const { data: arquivo, error: erroUrl } =
+            await client.storage
+              .from(BUCKET)
+              .createSignedUrl(item.storage_path, 3600);
 
           if (erroUrl) {
-            return { ...item, url: undefined };
+            return {
+              ...item,
+              url: undefined
+            };
           }
 
-          return { ...item, url: arquivo.signedUrl };
+          return {
+            ...item,
+            url: arquivo.signedUrl
+          };
         })
       );
 
       setEvidencias(comUrls);
     } catch (error) {
-      setErro(`Erro ao carregar evidências: ${mensagemErro(error)}`);
+      setErro(
+        `Erro ao carregar evidências: ${mensagemErro(error)}`
+      );
     } finally {
       setCarregando(false);
     }
@@ -120,34 +144,53 @@ export default function EvidenciasManutencao({
     void carregarEvidencias();
   }, [companyId, visitaId]);
 
-  async function validarArquivo(file: File) {
-    const tiposFoto = ["image/jpeg", "image/png", "image/webp"];
-    const tiposVideo = ["video/mp4", "video/webm", "video/quicktime"];
+  async function validarArquivo(
+    file: File
+  ): Promise<"photo" | "video"> {
+    const tiposFoto = [
+      "image/jpeg",
+      "image/png",
+      "image/webp"
+    ];
+
+    const tiposVideo = [
+      "video/mp4",
+      "video/webm",
+      "video/quicktime"
+    ];
 
     if (tiposFoto.includes(file.type)) {
       if (file.size > LIMITE_FOTO) {
-        throw new Error(`${file.name}: a foto ultrapassa o limite de 5 MB.`);
+        throw new Error(
+          `${file.name}: a foto ultrapassa o limite de 5 MB.`
+        );
       }
 
-      return "photo" as const;
+      return "photo";
     }
 
     if (tiposVideo.includes(file.type)) {
       if (file.size > LIMITE_VIDEO) {
-        throw new Error(`${file.name}: o vídeo ultrapassa o limite de 25 MB.`);
+        throw new Error(
+          `${file.name}: o vídeo ultrapassa o limite de 25 MB.`
+        );
       }
 
       const duracao = await verificarDuracaoVideo(file);
 
       if (!Number.isFinite(duracao) || duracao <= 0) {
-        throw new Error(`${file.name}: duração do vídeo inválida.`);
+        throw new Error(
+          `${file.name}: duração do vídeo inválida.`
+        );
       }
 
       if (duracao > DURACAO_MAXIMA) {
-        throw new Error(`${file.name}: o vídeo ultrapassa 30 segundos.`);
+        throw new Error(
+          `${file.name}: o vídeo ultrapassa 30 segundos.`
+        );
       }
 
-      return "video" as const;
+      return "video";
     }
 
     throw new Error(
@@ -155,11 +198,15 @@ export default function EvidenciasManutencao({
     );
   }
 
-  async function enviarArquivos(event: ChangeEvent<HTMLInputElement>) {
+  async function enviarArquivos(
+    event: ChangeEvent<HTMLInputElement>
+  ) {
+    const client = database;
     const arquivos = Array.from(event.target.files || []);
+
     event.target.value = "";
 
-    if (!database || !companyId || !visitaId || arquivos.length === 0) {
+    if (!client || !companyId || !visitaId || !arquivos.length) {
       return;
     }
 
@@ -171,10 +218,13 @@ export default function EvidenciasManutencao({
       const {
         data: { user },
         error: erroUsuario
-      } = await database.auth.getUser();
+      } = await client.auth.getUser();
 
       if (erroUsuario) throw erroUsuario;
-      if (!user) throw new Error("Usuário não autenticado.");
+
+      if (!user) {
+        throw new Error("Usuário não autenticado.");
+      }
 
       let enviados = 0;
 
@@ -187,9 +237,10 @@ export default function EvidenciasManutencao({
           .replace(/[^a-zA-Z0-9._-]/g, "_")
           .slice(-100);
 
-        const caminho = `${companyId}/${visitaId}/${crypto.randomUUID()}-${nomeSeguro}`;
+        const caminho =
+          `${companyId}/${visitaId}/${crypto.randomUUID()}-${nomeSeguro}`;
 
-        const { error: erroUpload } = await database.storage
+        const { error: erroUpload } = await client.storage
           .from(BUCKET)
           .upload(caminho, file, {
             contentType: file.type,
@@ -198,7 +249,7 @@ export default function EvidenciasManutencao({
 
         if (erroUpload) throw erroUpload;
 
-        const { error: erroRegistro } = await database
+        const { error: erroRegistro } = await client
           .from("maintenance_media")
           .insert({
             company_id: companyId,
@@ -212,7 +263,16 @@ export default function EvidenciasManutencao({
           });
 
         if (erroRegistro) {
-          await database.storage.from(BUCKET).remove([caminho]);
+          const { error: erroRemocao } = await client.storage
+            .from(BUCKET)
+            .remove([caminho]);
+
+          if (erroRemocao) {
+            throw new Error(
+              `O registro falhou e o arquivo temporário não pôde ser removido: ${mensagemErro(erroRegistro)}`
+            );
+          }
+
           throw erroRegistro;
         }
 
@@ -235,7 +295,12 @@ export default function EvidenciasManutencao({
   }
 
   async function excluirEvidencia(item: Evidencia) {
-    if (!database) return;
+    const client = database;
+
+    if (!client) {
+      setErro("Banco de dados não configurado.");
+      return;
+    }
 
     const confirmar = window.confirm(
       `Deseja excluir o arquivo "${item.original_file_name}"?`
@@ -248,13 +313,13 @@ export default function EvidenciasManutencao({
     setExcluindoId(item.id);
 
     try {
-      const { error: erroArquivo } = await database.storage
+      const { error: erroArquivo } = await client.storage
         .from(BUCKET)
         .remove([item.storage_path]);
 
       if (erroArquivo) throw erroArquivo;
 
-      const { error: erroRegistro } = await database
+      const { error: erroRegistro } = await client
         .from("maintenance_media")
         .delete()
         .eq("id", item.id)
@@ -264,9 +329,12 @@ export default function EvidenciasManutencao({
       if (erroRegistro) throw erroRegistro;
 
       setMensagem("Evidência excluída.");
+
       await carregarEvidencias();
     } catch (error) {
-      setErro(`Não foi possível excluir: ${mensagemErro(error)}`);
+      setErro(
+        `Não foi possível excluir: ${mensagemErro(error)}`
+      );
     } finally {
       setExcluindoId(null);
     }
@@ -283,7 +351,10 @@ export default function EvidenciasManutencao({
         Fotos e vídeos ({evidencias.length})
       </h4>
 
-      <p style={{ color: "#64748b", fontSize: 12 }}>
+      <p style={{
+        color: "#64748b",
+        fontSize: 12
+      }}>
         Fotos até 5 MB. Vídeos até 25 MB e 30 segundos.
       </p>
 
@@ -298,31 +369,35 @@ export default function EvidenciasManutencao({
       )}
 
       {mensagem && (
-        <p style={{ color: "#15803d", fontSize: 13 }}>
+        <p style={{
+          color: "#15803d",
+          fontSize: 13
+        }}>
           {mensagem}
         </p>
       )}
 
-      <label
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: 9,
-          width: "100%",
-          boxSizing: "border-box",
-          padding: 13,
-          marginTop: 12,
-          borderRadius: 9,
-          background: "#1d4ed8",
-          color: "#ffffff",
-          fontWeight: 600,
-          cursor: enviando ? "wait" : "pointer",
-          opacity: enviando ? 0.65 : 1
-        }}
-      >
+      <label style={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 9,
+        width: "100%",
+        boxSizing: "border-box",
+        padding: 13,
+        marginTop: 12,
+        borderRadius: 9,
+        background: "#1d4ed8",
+        color: "#ffffff",
+        fontWeight: 600,
+        cursor: enviando ? "wait" : "pointer",
+        opacity: enviando ? 0.65 : 1
+      }}>
         <Upload size={18} />
-        {enviando ? "Enviando arquivos..." : "Adicionar fotos ou vídeos"}
+
+        {enviando
+          ? "Enviando arquivos..."
+          : "Adicionar fotos ou vídeos"}
 
         <input
           type="file"
@@ -358,7 +433,10 @@ export default function EvidenciasManutencao({
       {carregando ? (
         <p>Carregando evidências...</p>
       ) : evidencias.length === 0 ? (
-        <p style={{ color: "#64748b", fontSize: 13 }}>
+        <p style={{
+          color: "#64748b",
+          fontSize: 13
+        }}>
           Nenhuma foto ou vídeo registrado nesta manutenção.
         </p>
       ) : (
@@ -437,6 +515,7 @@ export default function EvidenciasManutencao({
                 {item.media_type === "photo"
                   ? <ImagePlus size={13} />
                   : <Video size={13} />}
+
                 {item.media_type === "photo" ? "Foto" : "Vídeo"}
                 {" · "}
                 {formatarTamanho(item.size_bytes)}
@@ -450,7 +529,10 @@ export default function EvidenciasManutencao({
                 {item.original_file_name}
               </p>
 
-              <small style={{ color: "#64748b", fontSize: 10 }}>
+              <small style={{
+                color: "#64748b",
+                fontSize: 10
+              }}>
                 {new Date(item.created_at).toLocaleString("pt-BR")}
               </small>
 
@@ -475,7 +557,10 @@ export default function EvidenciasManutencao({
                 }}
               >
                 <Trash2 size={13} />
-                {excluindoId === item.id ? "Excluindo..." : "Excluir"}
+
+                {excluindoId === item.id
+                  ? "Excluindo..."
+                  : "Excluir"}
               </button>
             </div>
           ))}
@@ -483,5 +568,4 @@ export default function EvidenciasManutencao({
       )}
     </section>
   );
-        }
-          
+}
