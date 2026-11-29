@@ -235,11 +235,27 @@ export default function Clientes() {
     setMensagem("");
 
     try {
+      const {
+        data: { session },
+        error: sessionError
+      } = await database.auth.getSession();
+
+      if (sessionError) throw sessionError;
+
+      if (!session?.access_token) {
+        throw new Error(
+          "Sua sessão expirou. Entre novamente no NIVORA."
+        );
+      }
+
       const { data, error } = await database.functions.invoke(
         "nivora-criar-acesso-cliente",
         {
           body: {
             client_id: cliente.id
+          },
+          headers: {
+            Authorization: `Bearer ${session.access_token}`
           }
         }
       );
