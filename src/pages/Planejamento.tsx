@@ -1,25 +1,13 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import {
-  CalendarDays,
-  ClipboardList,
-  Plus,
-  Layers,
-  RefreshCw,
-  Search,
-  Users,
-  Package,
-  ChevronDown,
-  ChevronUp
+  CalendarDays, ClipboardList, Plus, Layers, RefreshCw,
+  Search, Users, Package, ChevronDown, ChevronUp, Trash2
 } from "lucide-react";
 import { database } from "../lib/database";
 
 type Tecnico = { id: string; name: string };
-type Elevador = {
-  id: string;
-  identification: string;
-  client_id: string;
-};
+type Elevador = { id: string; identification: string; client_id: string };
 type Cliente = { id: string; name: string };
 
 type Visita = {
@@ -68,13 +56,7 @@ type Aprovacao = {
   reviewed_at: string;
 };
 
-const frequencias = [
-  "Mensal",
-  "Bimestral",
-  "Trimestral",
-  "Semestral",
-  "Anual"
-];
+const frequencias = ["Mensal", "Bimestral", "Trimestral", "Semestral", "Anual"];
 
 const meses = [
   "Janeiro", "Fevereiro", "Março", "Abril",
@@ -188,6 +170,8 @@ export default function Planejamento() {
   const [carregando, setCarregando] = useState(true);
   const [carregandoPainel, setCarregandoPainel] = useState(false);
   const [salvando, setSalvando] = useState(false);
+  const [excluindoId, setExcluindoId] = useState<string | null>(null);
+
   const [erro, setErro] = useState("");
   const [mensagem, setMensagem] = useState("");
 
@@ -219,47 +203,40 @@ export default function Planejamento() {
         .maybeSingle();
 
       if (erroMembro) throw erroMembro;
-
       if (!membro) {
-        throw new Error(
-          "Somente administradores e supervisores podem acessar o planejamento."
-        );
+        throw new Error("Somente administradores e supervisores podem acessar o planejamento.");
       }
 
       setCompanyId(membro.company_id);
 
-      const [respostaTecnicos, respostaElevadores, respostaClientes] =
-        await Promise.all([
-          database
-            .from("technicians")
-            .select("id, name")
-            .eq("company_id", membro.company_id)
-            .eq("status", "active")
-            .order("name"),
+      const [rt, re, rc] = await Promise.all([
+        database.from("technicians")
+          .select("id, name")
+          .eq("company_id", membro.company_id)
+          .eq("status", "active")
+          .order("name"),
 
-          database
-            .from("elevators")
-            .select("id, identification, client_id")
-            .eq("company_id", membro.company_id)
-            .order("identification"),
+        database.from("elevators")
+          .select("id, identification, client_id")
+          .eq("company_id", membro.company_id)
+          .order("identification"),
 
-          database
-            .from("clients")
-            .select("id, name")
-            .eq("company_id", membro.company_id)
-            .order("name")
-        ]);
+        database.from("clients")
+          .select("id, name")
+          .eq("company_id", membro.company_id)
+          .order("name")
+      ]);
 
-      if (respostaTecnicos.error) throw respostaTecnicos.error;
-      if (respostaElevadores.error) throw respostaElevadores.error;
-      if (respostaClientes.error) throw respostaClientes.error;
+      if (rt.error) throw rt.error;
+      if (re.error) throw re.error;
+      if (rc.error) throw rc.error;
 
-      setTecnicos(respostaTecnicos.data || []);
-      setElevadores(respostaElevadores.data || []);
-      setClientes(respostaClientes.data || []);
+      setTecnicos(rt.data || []);
+      setElevadores(re.data || []);
+      setClientes(rc.data || []);
 
-      if (!tecnicoId && respostaTecnicos.data?.length) {
-        setTecnicoId(respostaTecnicos.data[0].id);
+      if (!tecnicoId && rt.data?.length) {
+        setTecnicoId(rt.data[0].id);
       }
     } catch (error) {
       setErro(`Erro ao carregar dados: ${mensagemErro(error)}`);
@@ -286,7 +263,7 @@ export default function Planejamento() {
 
       const idsPlanos = (planos || []).map(item => item.id);
 
-      if (idsPlanos.length === 0) {
+      if (!idsPlanos.length) {
         setVisitas([]);
         setResultados([]);
         setItensChecklist([]);
@@ -297,15 +274,10 @@ export default function Planejamento() {
 
       const { data: lista, error: erroLista } = await database
         .from("maintenance_plan_items")
-        .select(
-          "id, technician_id, elevator_id, scheduled_date, scheduled_time, frequency, status, instructions"
-        )
+        .select("id, technician_id, elevator_id, scheduled_date, scheduled_time, frequency, status, instructions")
         .eq("company_id", companyId)
         .in("plan_id", idsPlanos)
-        .order("scheduled_date", {
-          ascending: true,
-          nullsFirst: false
-        });
+        .order("scheduled_date", { ascending: true, nullsFirst: false });
 
       if (erroLista) throw erroLista;
 
@@ -314,7 +286,7 @@ export default function Planejamento() {
 
       const idsVisitas = listaVisitas.map(item => item.id);
 
-      if (idsVisitas.length === 0) {
+      if (!idsVisitas.length) {
         setResultados([]);
         setItensChecklist([]);
         setPecas([]);
@@ -322,37 +294,32 @@ export default function Planejamento() {
         return;
       }
 
-      const [respostaResultados, respostaPecas, respostaAprovacoes] =
-        await Promise.all([
-          database
-            .from("maintenance_checklist_results")
-            .select("*")
-            .eq("company_id", companyId)
-            .in("plan_item_id", idsVisitas),
+      const [rr, rp, ra] = await Promise.all([
+        database.from("maintenance_checklist_results")
+          .select("*")
+          .eq("company_id", companyId)
+          .in("plan_item_id", idsVisitas),
 
-          database
-            .from("maintenance_parts")
-            .select("*")
-            .eq("company_id", companyId)
-            .in("plan_item_id", idsVisitas),
+        database.from("maintenance_parts")
+          .select("*")
+          .eq("company_id", companyId)
+          .in("plan_item_id", idsVisitas),
 
-          database
-            .from("maintenance_approvals")
-            .select("*")
-            .eq("company_id", companyId)
-            .in("plan_item_id", idsVisitas)
-        ]);
+        database.from("maintenance_approvals")
+          .select("*")
+          .eq("company_id", companyId)
+          .in("plan_item_id", idsVisitas)
+      ]);
 
-      if (respostaResultados.error) throw respostaResultados.error;
-      if (respostaPecas.error) throw respostaPecas.error;
-      if (respostaAprovacoes.error) throw respostaAprovacoes.error;
+      if (rr.error) throw rr.error;
+      if (rp.error) throw rp.error;
+      if (ra.error) throw ra.error;
 
-      const listaResultados =
-        (respostaResultados.data || []) as ChecklistResultado[];
+      const listaResultados = (rr.data || []) as ChecklistResultado[];
 
       setResultados(listaResultados);
-      setPecas((respostaPecas.data || []) as Peca[]);
-      setAprovacoes((respostaAprovacoes.data || []) as Aprovacao[]);
+      setPecas((rp.data || []) as Peca[]);
+      setAprovacoes((ra.data || []) as Aprovacao[]);
 
       const idsChecklist = [
         ...new Set(listaResultados.map(item => item.checklist_item_id))
@@ -389,10 +356,7 @@ export default function Planejamento() {
   );
 
   const elevadoresFiltrados = elevadores.filter(elevador => {
-    const cliente = clientes.find(
-      item => item.id === elevador.client_id
-    )?.name || "";
-
+    const cliente = clientes.find(item => item.id === elevador.client_id)?.name || "";
     return `${elevador.identification} ${cliente}`
       .toLowerCase()
       .includes(pesquisaElevador.toLowerCase().trim());
@@ -410,10 +374,7 @@ export default function Planejamento() {
 
   function nomeChecklist(id: string) {
     const item = itensChecklist.find(checklist => checklist.id === id);
-
-    return item
-      ? `${item.category} — ${item.description}`
-      : "Item de checklist";
+    return item ? `${item.category} — ${item.description}` : "Item de checklist";
   }
 
   function alternarElevador(id: string) {
@@ -426,19 +387,12 @@ export default function Planejamento() {
 
   function dataDentroDoMes(data: string) {
     const valor = new Date(`${data}T12:00:00`);
-
-    return (
-      !Number.isNaN(valor.getTime()) &&
+    return !Number.isNaN(valor.getTime()) &&
       valor.getMonth() + 1 === mes &&
-      valor.getFullYear() === ano
-    );
+      valor.getFullYear() === ano;
   }
 
-  function existeConflito(
-    elevador: string,
-    data: string,
-    horario: string
-  ) {
+  function existeConflito(elevador: string, data: string, horario: string) {
     if (!data) return false;
 
     return visitasDoTecnico.some(visita => {
@@ -446,9 +400,7 @@ export default function Planejamento() {
         visita.elevator_id !== elevador ||
         visita.scheduled_date !== data ||
         visita.status === "cancelled"
-      ) {
-        return false;
-      }
+      ) return false;
 
       if (horario && visita.scheduled_time) {
         return horario === visita.scheduled_time;
@@ -512,10 +464,9 @@ export default function Planejamento() {
       return;
     }
 
-    const selecionados =
-      modo === "individual"
-        ? (elevadorId ? [elevadorId] : [])
-        : elevadoresSelecionados;
+    const selecionados = modo === "individual"
+      ? (elevadorId ? [elevadorId] : [])
+      : elevadoresSelecionados;
 
     if (!selecionados.length) {
       setErro("Selecione pelo menos um elevador.");
@@ -534,9 +485,7 @@ export default function Planejamento() {
 
     for (const id of selecionados) {
       if (existeConflito(id, dataVisita, horarioVisita)) {
-        setErro(
-          "Já existe uma visita para esse elevador nessa data e horário, ou não há horário suficiente para distinguir o agendamento."
-        );
+        setErro("Já existe uma visita para esse elevador nessa data e horário, ou não há horário suficiente para distinguir o agendamento.");
         return;
       }
     }
@@ -585,11 +534,88 @@ export default function Planejamento() {
     }
   }
 
+  async function excluirVisita(visita: Visita) {
+    if (!database || !companyId) return;
+
+    if (visita.status !== "scheduled") {
+      setErro("Só é possível excluir uma manutenção que ainda esteja pendente e não iniciada.");
+      return;
+    }
+
+    const confirmar = window.confirm(
+      "Deseja realmente excluir esta manutenção do planejamento? Essa ação não poderá ser desfeita."
+    );
+
+    if (!confirmar) return;
+
+    setErro("");
+    setMensagem("");
+    setExcluindoId(visita.id);
+
+    try {
+      const [checklist, pecasRegistradas, historico] = await Promise.all([
+        database.from("maintenance_checklist_results")
+          .select("id")
+          .eq("company_id", companyId)
+          .eq("plan_item_id", visita.id)
+          .limit(1),
+
+        database.from("maintenance_parts")
+          .select("id")
+          .eq("company_id", companyId)
+          .eq("plan_item_id", visita.id)
+          .limit(1),
+
+        database.from("maintenance_approvals")
+          .select("id")
+          .eq("company_id", companyId)
+          .eq("plan_item_id", visita.id)
+          .limit(1)
+      ]);
+
+      if (checklist.error) throw checklist.error;
+      if (pecasRegistradas.error) throw pecasRegistradas.error;
+      if (historico.error) throw historico.error;
+
+      if (
+        (checklist.data || []).length ||
+        (pecasRegistradas.data || []).length ||
+        (historico.data || []).length
+      ) {
+        throw new Error(
+          "Esta manutenção já possui registros. Para preservar o histórico, ela não pode ser excluída."
+        );
+      }
+
+      const { data, error } = await database
+        .from("maintenance_plan_items")
+        .delete()
+        .eq("id", visita.id)
+        .eq("company_id", companyId)
+        .eq("status", "scheduled")
+        .select("id");
+
+      if (error) throw error;
+
+      if (!data || data.length === 0) {
+        throw new Error(
+          "A manutenção não foi excluída. Ela pode ter sido iniciada ou alterada por outro usuário."
+        );
+      }
+
+      setVisitaExpandida(null);
+      setMensagem("Manutenção excluída do planejamento.");
+      await carregarVisitas();
+    } catch (error) {
+      setErro(`Não foi possível excluir: ${mensagemErro(error)}`);
+    } finally {
+      setExcluindoId(null);
+    }
+  }
+
   function contarStatus(id: string, status: string) {
     return visitas.filter(
-      visita =>
-        visita.technician_id === id &&
-        visita.status === status
+      visita => visita.technician_id === id && visita.status === status
     ).length;
   }
 
@@ -608,9 +634,7 @@ export default function Planejamento() {
     setVisitaExpandida(atual => atual === id ? null : id);
   }
 
-  const tecnicoSelecionado = tecnicos.find(
-    tecnico => tecnico.id === tecnicoId
-  );
+  const tecnicoSelecionado = tecnicos.find(item => item.id === tecnicoId);
 
   return (
     <div className="module-page">
@@ -640,10 +664,7 @@ export default function Planejamento() {
         ) : (
           <>
             <label>Mês</label>
-            <select
-              value={mes}
-              onChange={event => setMes(Number(event.target.value))}
-            >
+            <select value={mes} onChange={event => setMes(Number(event.target.value))}>
               {meses.map((nome, index) => (
                 <option key={nome} value={index + 1}>{nome}</option>
               ))}
@@ -672,10 +693,11 @@ export default function Planejamento() {
         ) : (
           <div style={{ display: "grid", gap: 10 }}>
             {tecnicos.map(tecnico => {
-              const selecionado = tecnicoId === tecnico.id;
               const total = visitas.filter(
                 item => item.technician_id === tecnico.id
               ).length;
+
+              const selecionado = tecnicoId === tecnico.id;
 
               return (
                 <button
@@ -690,9 +712,7 @@ export default function Planejamento() {
                     textAlign: "left",
                     padding: 14,
                     borderRadius: 10,
-                    border: selecionado
-                      ? "2px solid #2563eb"
-                      : "1px solid #d1d5db",
+                    border: selecionado ? "2px solid #2563eb" : "1px solid #d1d5db",
                     background: selecionado ? "#eff6ff" : "#ffffff",
                     color: "#1e293b",
                     cursor: "pointer"
@@ -718,9 +738,7 @@ export default function Planejamento() {
         <h3><ClipboardList size={20} /> Manutenções do técnico</h3>
 
         {tecnicoSelecionado && (
-          <p>
-            Responsável: <strong>{tecnicoSelecionado.name}</strong>
-          </p>
+          <p>Responsável: <strong>{tecnicoSelecionado.name}</strong></p>
         )}
 
         <button
@@ -732,29 +750,45 @@ export default function Planejamento() {
           <RefreshCw size={16} /> Atualizar lista
         </button>
 
+        <p style={{ fontSize: 12, color: "#64748b" }}>
+          Deslize dentro desta área para ver as outras manutenções.
+        </p>
+
         <div
           style={{
-            maxHeight: 430,
-            overflowY: "auto",
+            height: 300,
+            overflowY: "scroll",
+            WebkitOverflowScrolling: "touch",
+            overscrollBehaviorY: "contain",
+            touchAction: "pan-y",
             display: "grid",
+            alignContent: "start",
             gap: 10,
-            marginTop: 14,
-            paddingRight: 4
+            marginTop: 12,
+            padding: "2px 5px 8px 2px",
+            border: "1px solid #e2e8f0",
+            borderRadius: 10,
+            scrollbarWidth: "thin"
           }}
         >
           {!tecnicoId ? (
             <p>Selecione um técnico.</p>
           ) : visitasDoTecnico.length === 0 ? (
-            <p>Nenhuma manutenção cadastrada para este técnico neste período.</p>
+            <p style={{ padding: 10 }}>
+              Nenhuma manutenção cadastrada para este técnico neste período.
+            </p>
           ) : (
             visitasDoTecnico.map(visita => {
               const expandida = visitaExpandida === visita.id;
+
               const pecasVisita = pecas.filter(
                 item => item.plan_item_id === visita.id
               );
+
               const resultadosVisita = resultados.filter(
                 item => item.plan_item_id === visita.id
               );
+
               const aprovacoesVisita = aprovacoes.filter(
                 item => item.plan_item_id === visita.id
               );
@@ -770,7 +804,8 @@ export default function Planejamento() {
                     border: "1px solid #d1d5db",
                     borderRadius: 10,
                     background: "#ffffff",
-                    overflow: "hidden"
+                    overflow: "hidden",
+                    flexShrink: 0
                   }}
                 >
                   <button
@@ -835,19 +870,14 @@ export default function Planejamento() {
                           <Package size={12} style={{ display: "inline", verticalAlign: "middle" }} /> Peça para trocar
                         </span>
                       ) : (
-                        <span style={{
-                          color: "#64748b",
-                          fontSize: 11
-                        }}>
+                        <span style={{ color: "#64748b", fontSize: 11 }}>
                           {quantidadePecas(visita.id) > 0
                             ? "Peças registradas"
                             : "Sem peças solicitadas"}
                         </span>
                       )}
 
-                      {expandida
-                        ? <ChevronUp size={17} />
-                        : <ChevronDown size={17} />}
+                      {expandida ? <ChevronUp size={17} /> : <ChevronDown size={17} />}
                     </div>
                   </button>
 
@@ -933,6 +963,40 @@ export default function Planejamento() {
                       <p style={{ color: "#64748b", fontSize: 12, marginTop: 12 }}>
                         Fotos e vídeos serão integrados nesta área na próxima etapa.
                       </p>
+
+                      {visita.status === "scheduled" && (
+                        <button
+                          type="button"
+                          onClick={() => void excluirVisita(visita)}
+                          disabled={excluindoId === visita.id}
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            gap: 8,
+                            width: "100%",
+                            marginTop: 16,
+                            padding: 12,
+                            border: "1px solid #fecaca",
+                            borderRadius: 8,
+                            background: "#fff1f2",
+                            color: "#b91c1c",
+                            fontWeight: 600,
+                            cursor: "pointer"
+                          }}
+                        >
+                          <Trash2 size={17} />
+                          {excluindoId === visita.id
+                            ? "Excluindo..."
+                            : "Excluir manutenção"}
+                        </button>
+                      )}
+
+                      {visita.status !== "scheduled" && (
+                        <p style={{ color: "#64748b", fontSize: 12, marginTop: 14 }}>
+                          Esta manutenção não pode ser excluída porque já saiu do estado pendente.
+                        </p>
+                      )}
                     </div>
                   )}
                 </div>
