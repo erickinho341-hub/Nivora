@@ -1,4 +1,5 @@
 
+
 import { useCallback, useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 import type { Session } from "@supabase/supabase-js";
@@ -274,7 +275,8 @@ export default function PainelCliente({
 
   function solicitacaoDaOrdem(orderId: string) {
     return solicitacoes.find(
-      item => item.maintenance_order_id === orderId &&
+      item =>
+        item.maintenance_order_id === orderId &&
         item.status === "pending"
     );
   }
@@ -443,6 +445,7 @@ export default function PainelCliente({
                     const pendente = solicitacaoDaOrdem(item.id);
                     const formulario = formularioAberto === item.id;
                     const cancelado = item.status === "cancelled";
+                    const passageiroPreso = item.type === "passenger_trapped";
 
                     return (
                       <details key={item.id} style={cartao}>
@@ -464,10 +467,24 @@ export default function PainelCliente({
                         <div style={detalhes}>
                           <p>
                             <strong>Tipo:</strong>{" "}
-                            {item.type === "passenger_trapped"
+                            {passageiroPreso
                               ? "Passageiro preso"
                               : "Corretivo"}
                           </p>
+
+                          {passageiroPreso && (
+                            <div style={avisoEmergencia}>
+                              <strong>Atenção: ocorrência de emergência</strong>
+                              <p>
+                                Se houver passageiros retidos, a empresa
+                                responsável e os serviços de emergência
+                                devem ser acionados imediatamente. Este
+                                portal serve apenas para acompanhamento
+                                e registro, não substitui o atendimento
+                                de emergência.
+                              </p>
+                            </div>
+                          )}
 
                           <p>
                             <strong>Urgência:</strong>{" "}
@@ -521,64 +538,65 @@ export default function PainelCliente({
                             </div>
                           )}
 
-                          {!cancelado && !pendente &&
+                          {!cancelado &&
+                            !pendente &&
                             ["pending", "in_progress", "submitted", "under_review"].includes(item.status) && (
-                            <>
-                              {!formulario ? (
-                                <button
-                                  type="button"
-                                  className="nav-button"
-                                  style={{ marginTop: 12 }}
-                                  onClick={() =>
-                                    setFormularioAberto(item.id)
-                                  }
-                                >
-                                  Solicitar cancelamento
-                                </button>
-                              ) : (
-                                <div style={formularioEstilo}>
-                                  <strong>
-                                    Motivo do cancelamento
-                                  </strong>
-
-                                  <textarea
-                                    value={motivos[item.id] || ""}
-                                    onChange={event =>
-                                      setMotivos(lista => ({
-                                        ...lista,
-                                        [item.id]: event.target.value
-                                      }))
-                                    }
-                                    placeholder="Explique por que deseja cancelar este chamado..."
-                                    rows={4}
-                                    style={campoTexto}
-                                  />
-
+                              <>
+                                {!formulario ? (
                                   <button
-                                    className="primary"
-                                    disabled={salvando}
-                                    onClick={() =>
-                                      void solicitarCancelamento(item.id)
-                                    }
-                                  >
-                                    <Send size={16} />
-                                    {salvando
-                                      ? "Enviando..."
-                                      : "Enviar solicitação"}
-                                  </button>
-
-                                  <button
+                                    type="button"
                                     className="nav-button"
+                                    style={{ marginTop: 12 }}
                                     onClick={() =>
-                                      setFormularioAberto(null)
+                                      setFormularioAberto(item.id)
                                     }
                                   >
-                                    Voltar
+                                    Solicitar cancelamento
                                   </button>
-                                </div>
-                              )}
-                            </>
-                          )}
+                                ) : (
+                                  <div style={formularioEstilo}>
+                                    <strong>
+                                      Motivo do cancelamento
+                                    </strong>
+
+                                    <textarea
+                                      value={motivos[item.id] || ""}
+                                      onChange={event =>
+                                        setMotivos(lista => ({
+                                          ...lista,
+                                          [item.id]: event.target.value
+                                        }))
+                                      }
+                                      placeholder="Explique por que deseja cancelar este chamado..."
+                                      rows={4}
+                                      style={campoTexto}
+                                    />
+
+                                    <button
+                                      className="primary"
+                                      disabled={salvando}
+                                      onClick={() =>
+                                        void solicitarCancelamento(item.id)
+                                      }
+                                    >
+                                      <Send size={16} />
+                                      {salvando
+                                        ? "Enviando..."
+                                        : "Enviar solicitação"}
+                                    </button>
+
+                                    <button
+                                      className="nav-button"
+                                      onClick={() =>
+                                        setFormularioAberto(null)
+                                      }
+                                    >
+                                      Voltar
+                                    </button>
+                                  </div>
+                                )}
+                              </>
+                            )}
                         </div>
                       </details>
                     );
@@ -633,4 +651,109 @@ export default function PainelCliente({
         )}
 
         <div className="card">
-          <butt
+          <button
+            type="button"
+            className="nav-button"
+            onClick={() => void carregarDados()}
+            disabled={carregando}
+          >
+            <RefreshCw size={17} />
+            {carregando ? "Atualizando..." : "Atualizar informações"}
+          </button>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+const bloco: CSSProperties = {
+  padding: "14px 0",
+  borderBottom: "1px solid var(--border, #e5e7eb)"
+};
+
+const secundario: CSSProperties = {
+  color: "var(--muted, #64748b)",
+  fontSize: 13
+};
+
+const lista: CSSProperties = {
+  display: "grid",
+  gap: 12
+};
+
+const cartao: CSSProperties = {
+  display: "block",
+  padding: 14,
+  border: "1px solid var(--border, #e5e7eb)",
+  borderRadius: 12,
+  background: "var(--card, transparent)"
+};
+
+const resumo: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "space-between",
+  gap: 12,
+  cursor: "pointer",
+  listStyle: "none"
+};
+
+const etiqueta: CSSProperties = {
+  display: "inline-block",
+  marginTop: 6,
+  padding: "4px 9px",
+  borderRadius: 20,
+  background: "#e0edff",
+  color: "#1d4ed8",
+  fontSize: 12,
+  fontWeight: 600
+};
+
+const detalhes: CSSProperties = {
+  marginTop: 14,
+  paddingTop: 12,
+  borderTop: "1px solid var(--border, #e5e7eb)"
+};
+
+const aviso: CSSProperties = {
+  padding: 12,
+  marginTop: 12,
+  borderRadius: 10,
+  background: "#fee2e2",
+  color: "#991b1b"
+};
+
+const avisoPendente: CSSProperties = {
+  padding: 12,
+  marginTop: 12,
+  borderRadius: 10,
+  background: "#fef3c7",
+  color: "#92400e"
+};
+
+const avisoEmergencia: CSSProperties = {
+  padding: 12,
+  margin: "12px 0",
+  borderRadius: 10,
+  background: "#fff1f2",
+  color: "#9f1239",
+  border: "1px solid #fecdd3"
+};
+
+const formularioEstilo: CSSProperties = {
+  display: "grid",
+  gap: 10,
+  marginTop: 14
+};
+
+const campoTexto: CSSProperties = {
+  width: "100%",
+  padding: 12,
+  borderRadius: 8,
+  border: "1px solid var(--border, #cbd5e1)",
+  background: "var(--input, transparent)",
+  color: "inherit",
+  font: "inherit",
+  resize: "vertical",
+  boxSizing: "border-box"
+};
