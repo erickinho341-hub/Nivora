@@ -168,7 +168,7 @@ export default function App() {
   }, [session?.user.id]);
 
   useEffect(() => {
-    if (!session || verificandoAdmin) return;
+    if (!session) return;
 
     const chave = `nivora_active_module_${session.user.id}`;
     const paginaSalva = sessionStorage.getItem(chave);
@@ -180,7 +180,7 @@ export default function App() {
     setActiveModule(
       paginaValida ? paginaSalva : "dashboard"
     );
-  }, [session?.user.id, verificandoAdmin, isPlatformAdmin]);
+  }, [session?.user.id, isPlatformAdmin]);
 
   useEffect(() => {
     if (!session || verificandoAdmin || !activeModule) return;
@@ -255,7 +255,6 @@ export default function App() {
 
   if (
     verificando ||
-    verificandoAdmin ||
     (session !== null && activeModule === null)
   ) {
     return (
