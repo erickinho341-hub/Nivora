@@ -101,7 +101,6 @@ export default function App() {
     } = database.auth.onAuthStateChange((_event, novaSessao) => {
       if (ativo) {
         setSession(novaSessao);
-        setActiveModule(null);
         setVerificando(false);
       }
     });
@@ -233,13 +232,7 @@ export default function App() {
   }
 
   function concluirDefinicaoSenha() {
-    window.history.replaceState(
-      null,
-      "",
-      window.location.pathname
-    );
-
-    setModoDefinirSenha(false);
+    window.location.replace(window.location.pathname);
   }
 
   if (modoDefinirSenha) {
