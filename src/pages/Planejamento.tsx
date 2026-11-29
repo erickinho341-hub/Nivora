@@ -1,13 +1,14 @@
 
-import { useEffect, useState } from "react";
-import { database } from "../lib/database";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   CalendarDays,
   ClipboardList,
   Plus,
   Layers,
-  RefreshCw
+  RefreshCw,
+  Search
 } from "lucide-react";
+import { database } from "../lib/database";
 
 type Tecnico = {
   id: string;
@@ -35,12 +36,7 @@ type Visita = {
   instructions: string | null;
 };
 
-const frequencias = [
-  "Mensal",
-  "Trimestral",
-  "Semestral",
-  "Anual"
-];
+const frequencias = ["Mensal", "Trimestral", "Semestral", "Anual"];
 
 const meses = [
   "Janeiro", "Fevereiro", "Março", "Abril",
@@ -63,14 +59,11 @@ export default function Planejamento() {
 
   const [modo, setModo] = useState<"individual" | "lote">("individual");
   const [elevadorId, setElevadorId] = useState("");
-  const [elevadoresSelecionados, setElevadoresSelecionados] =
-    useState<string[]>([]);
+  const [elevadoresSelecionados, setElevadoresSelecionados] = useState<string[]>([]);
+  const [pesquisaElevador, setPesquisaElevador] = useState("");
 
   const [dataVisita, setDataVisita] = useState("");
   const [horarioVisita, setHorarioVisita] = useState("");
-  const [segundaData, setSegundaData] = useState("");
-  const [segundoHorario, setSegundoHorario] = useState("");
-
   const [frequencia, setFrequencia] = useState("Mensal");
   const [instrucoes, setInstrucoes] = useState("");
 
@@ -117,30 +110,27 @@ export default function Planejamento() {
 
       setCompanyId(membro.company_id);
 
-      const [
-        respostaTecnicos,
-        respostaElevadores,
-        respostaClientes
-      ] = await Promise.all([
-        database
-          .from("technicians")
-          .select("id, name")
-          .eq("company_id", membro.company_id)
-          .eq("status", "active")
-          .order("name"),
+      const [respostaTecnicos, respostaElevadores, respostaClientes] =
+        await Promise.all([
+          database
+            .from("technicians")
+            .select("id, name")
+            .eq("company_id", membro.company_id)
+            .eq("status", "active")
+            .order("name"),
 
-        database
-          .from("elevators")
-          .select("id, identification, client_id")
-          .eq("company_id", membro.company_id)
-          .order("identification"),
+          database
+            .from("elevators")
+            .select("id, identification, client_id")
+            .eq("company_id", membro.company_id)
+            .order("identification"),
 
-        database
-          .from("clients")
-          .select("id, name")
-          .eq("company_id", membro.company_id)
-          .order("name")
-      ]);
+          database
+            .from("clients")
+            .select("id, name")
+            .eq("company_id", membro.company_id)
+            .order("name")
+        ]);
 
       if (respostaTecnicos.error) throw respostaTecnicos.error;
       if (respostaElevadores.error) throw respostaElevadores.error;
@@ -223,14 +213,6 @@ export default function Planejamento() {
     }
   }, [companyId, tecnicoId, mes, ano]);
 
-  function alternarElevador(id: string) {
-    setElevadoresSelecionados(atual =>
-      atual.includes(id)
-        ? atual.filter(item => item !== id)
-        : [...atual, id]
-    );
-  }
-
   function nomeCliente(clientId: string) {
     return clientes.find(cliente => cliente.id === clientId)?.name ||
       "Cliente não identificado";
@@ -251,6 +233,21 @@ export default function Planejamento() {
     );
   }
 
+  function alternarElevador(id: string) {
+    setElevadoresSelecionados(atual =>
+      atual.includes(id)
+        ? atual.filter(item => item !== id)
+        : [...atual, id]
+    );
+  }
+
+  const elevadoresFiltrados = elevadores.filter(elevador => {
+    const cliente = nomeCliente(elevador.client_id);
+    const texto = `${elevador.identification} ${cliente}`.toLowerCase();
+
+    return texto.includes(pesquisaElevador.toLowerCase().trim());
+  });
+
   function existeConflito(
     elevador: string,
     data: string,
@@ -267,14 +264,10 @@ export default function Planejamento() {
         return false;
       }
 
-      // Se os dois horários foram informados, horários diferentes
-      // podem representar visitas distintas no mesmo dia.
       if (horario && visita.scheduled_time) {
         return horario === visita.scheduled_time;
       }
 
-      // Sem horário suficiente para distinguir as visitas,
-      // o sistema evita um possível agendamento duplicado.
       return true;
     });
   }
@@ -319,9 +312,7 @@ export default function Planejamento() {
     return data.id;
   }
 
-  async function criarVisitas(
-    event: React.FormEvent<HTMLFormElement>
-  ) {
+  async function criarVisitas(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     setErro("");
@@ -348,48 +339,21 @@ export default function Planejamento() {
     }
 
     if (dataVisita && !dataDentroDoMes(dataVisita)) {
-      setErro("A primeira data precisa pertencer ao mês do planejamento.");
+      setErro("A data precisa pertencer ao mês do planejamento.");
       return;
     }
 
-    if (segundaData && !dataDentroDoMes(segundaData)) {
-      setErro("A segunda data precisa pertencer ao mês do planejamento.");
-      return;
-    }
-
-    if (
-      dataVisita &&
-      segundaData &&
-      dataVisita === segundaData &&
-      horarioVisita &&
-      segundoHorario &&
-      horarioVisita === segundoHorario
-    ) {
-      setErro("As duas visitas não podem ter a mesma data e horário.");
-      return;
-    }
-
-    const datas = [
-      { data: dataVisita, horario: horarioVisita },
-      { data: segundaData, horario: segundoHorario }
-    ].filter(item => item.data || item.horario);
-
-    if (datas.some(item => !item.data && item.horario)) {
+    if (horarioVisita && !dataVisita) {
       setErro("Informe a data quando preencher um horário.");
       return;
     }
 
-    for (const elevador of selecionados) {
-      for (const item of datas) {
-        if (
-          item.data &&
-          existeConflito(elevador, item.data, item.horario)
-        ) {
-          setErro(
-            "Já existe uma visita nesse elevador para essa data e horário, ou não há horário suficiente para distinguir o agendamento."
-          );
-          return;
-        }
+    for (const id of selecionados) {
+      if (existeConflito(id, dataVisita, horarioVisita)) {
+        setErro(
+          "Já existe uma visita para esse elevador nessa data e horário, ou não há horário suficiente para distinguir o agendamento."
+        );
+        return;
       }
     }
 
@@ -398,24 +362,17 @@ export default function Planejamento() {
     try {
       const planId = await obterOuCriarPlano();
 
-      const programacoes =
-        datas.length > 0
-          ? datas
-          : [{ data: "", horario: "" }];
-
-      const registros = selecionados.flatMap(id =>
-        programacoes.map(item => ({
-          company_id: companyId,
-          plan_id: planId,
-          technician_id: tecnicoId,
-          elevator_id: id,
-          scheduled_date: item.data || null,
-          scheduled_time: item.horario || null,
-          frequency: frequencia,
-          status: "scheduled",
-          instructions: instrucoes.trim() || null
-        }))
-      );
+      const registros = selecionados.map(id => ({
+        company_id: companyId,
+        plan_id: planId,
+        technician_id: tecnicoId,
+        elevator_id: id,
+        scheduled_date: dataVisita || null,
+        scheduled_time: horarioVisita || null,
+        frequency: frequencia,
+        status: "scheduled",
+        instructions: instrucoes.trim() || null
+      }));
 
       const { error } = await database
         .from("maintenance_plan_items")
@@ -431,10 +388,9 @@ export default function Planejamento() {
 
       setElevadorId("");
       setElevadoresSelecionados([]);
+      setPesquisaElevador("");
       setDataVisita("");
       setHorarioVisita("");
-      setSegundaData("");
-      setSegundoHorario("");
       setInstrucoes("");
 
       await carregarVisitas();
@@ -458,9 +414,7 @@ export default function Planejamento() {
       <div className="welcome">
         <span>NIVORA TECH</span>
         <h2>Planejamento mensal</h2>
-        <p>
-          Organize as visitas de manutenção de cada técnico.
-        </p>
+        <p>Organize as visitas de manutenção de cada técnico.</p>
       </div>
 
       {erro && (
@@ -566,58 +520,134 @@ export default function Planejamento() {
                 <option value="">Selecione um elevador</option>
                 {elevadores.map(elevador => (
                   <option key={elevador.id} value={elevador.id}>
-                    {elevador.identification} —{" "}
-                    {nomeCliente(elevador.client_id)}
+                    {elevador.identification} — {nomeCliente(elevador.client_id)}
                   </option>
                 ))}
               </select>
             </>
           ) : (
             <>
-              <p>
-                Selecione os elevadores que receberão as visitas.
-              </p>
+              <p>Pesquise e selecione os elevadores desejados:</p>
+
+              <div style={{ position: "relative", marginBottom: 12 }}>
+                <Search
+                  size={19}
+                  style={{
+                    position: "absolute",
+                    left: 12,
+                    top: "50%",
+                    transform: "translateY(-50%)",
+                    color: "#64748b",
+                    pointerEvents: "none"
+                  }}
+                />
+                <input
+                  type="search"
+                  value={pesquisaElevador}
+                  onChange={event => setPesquisaElevador(event.target.value)}
+                  placeholder="Pesquisar elevador ou cliente..."
+                  style={{
+                    width: "100%",
+                    boxSizing: "border-box",
+                    paddingLeft: 40
+                  }}
+                />
+              </div>
 
               <div
                 style={{
-                  display: "grid",
-                  gap: 10,
-                  maxHeight: 280,
+                  border: "1px solid #cbd5e1",
+                  borderRadius: 10,
+                  maxHeight: 320,
                   overflowY: "auto",
+                  background: "#ffffff",
                   padding: 8
                 }}
               >
-                {elevadores.map(elevador => (
-                  <label
-                    key={elevador.id}
-                    style={{
-                      display: "flex",
-                      gap: 10,
-                      alignItems: "center"
-                    }}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={elevadoresSelecionados.includes(elevador.id)}
-                      onChange={() => alternarElevador(elevador.id)}
-                    />
-                    <span>
-                      <strong>{elevador.identification}</strong>
-                      <small style={{ display: "block" }}>
-                        {nomeCliente(elevador.client_id)}
-                      </small>
-                    </span>
-                  </label>
-                ))}
+                {elevadoresFiltrados.length === 0 ? (
+                  <p style={{ color: "#475569", padding: 10 }}>
+                    Nenhum elevador encontrado.
+                  </p>
+                ) : (
+                  elevadoresFiltrados.map(elevador => {
+                    const selecionado = elevadoresSelecionados.includes(elevador.id);
+
+                    return (
+                      <label
+                        key={elevador.id}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 12,
+                          padding: "13px 10px",
+                          borderBottom: "1px solid #e2e8f0",
+                          background: selecionado ? "#eff6ff" : "#ffffff",
+                          color: "#1e293b",
+                          cursor: "pointer",
+                          width: "100%",
+                          boxSizing: "border-box"
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selecionado}
+                          onChange={() => alternarElevador(elevador.id)}
+                          style={{
+                            width: 20,
+                            height: 20,
+                            flexShrink: 0,
+                            accentColor: "#2563eb"
+                          }}
+                        />
+
+                        <span
+                          style={{
+                            display: "block",
+                            flex: 1,
+                            minWidth: 0,
+                            color: "#1e293b"
+                          }}
+                        >
+                          <strong style={{ display: "block", color: "#0f172a" }}>
+                            {elevador.identification || "Elevador sem identificação"}
+                          </strong>
+                          <small style={{ display: "block", color: "#64748b" }}>
+                            {nomeCliente(elevador.client_id)}
+                          </small>
+                        </span>
+                      </label>
+                    );
+                  })
+                )}
               </div>
 
-              <p>
+              <p style={{ color: "#1e40af", fontWeight: 600 }}>
                 {elevadoresSelecionados.length} elevador(es) selecionado(s).
               </p>
+
+              <button
+                type="button"
+                className="nav-button"
+                onClick={() => setElevadoresSelecionados(
+                  elevadoresFiltrados.map(item => item.id)
+                )}
+                disabled={elevadoresFiltrados.length === 0}
+              >
+                Selecionar todos os resultados
+              </button>
+
+              <button
+                type="button"
+                className="nav-button"
+                onClick={() => setElevadoresSelecionados([])}
+                disabled={elevadoresSelecionados.length === 0}
+              >
+                Limpar seleção
+              </button>
             </>
           )}
 
-          <h4>Primeira visita</h4>
+          <h4>Programação da visita</h4>
 
           <label>Data (opcional)</label>
           <input
@@ -631,22 +661,6 @@ export default function Planejamento() {
             type="time"
             value={horarioVisita}
             onChange={event => setHorarioVisita(event.target.value)}
-          />
-
-          <h4>Segunda visita (opcional)</h4>
-
-          <label>Data</label>
-          <input
-            type="date"
-            value={segundaData}
-            onChange={event => setSegundaData(event.target.value)}
-          />
-
-          <label>Horário</label>
-          <input
-            type="time"
-            value={segundoHorario}
-            onChange={event => setSegundoHorario(event.target.value)}
           />
 
           <label>Frequência</label>
@@ -716,25 +730,18 @@ export default function Planejamento() {
                 <p>
                   Cliente:{" "}
                   {nomeCliente(
-                    elevadores.find(
-                      item => item.id === visita.elevator_id
-                    )?.client_id || ""
+                    elevadores.find(item => item.id === visita.elevator_id)?.client_id || ""
                   )}
                 </p>
 
                 <p>
                   Data:{" "}
                   {visita.scheduled_date
-                    ? new Date(
-                        `${visita.scheduled_date}T12:00:00`
-                      ).toLocaleDateString("pt-BR")
+                    ? new Date(`${visita.scheduled_date}T12:00:00`).toLocaleDateString("pt-BR")
                     : "A definir"}
                 </p>
 
-                <p>
-                  Horário: {visita.scheduled_time || "A definir"}
-                </p>
-
+                <p>Horário: {visita.scheduled_time || "A definir"}</p>
                 <p>Frequência: {visita.frequency}</p>
                 <p>Status: {visita.status}</p>
 
