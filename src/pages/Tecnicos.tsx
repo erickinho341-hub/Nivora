@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type {
   Technician,
   TechnicianPresence,
@@ -7,14 +7,24 @@ import type {
 } from "../lib/nivora";
 
 import {
-  addItem,
   getCollection,
-  removeItem,
   getTechnicianPresence
 } from "../lib/storage";
 
-const EMPRESA_DEMO = "empresa-demo";
+import { database } from "../lib/database";
+
+import {
+  Camera,
+  UserRound,
+  Pencil,
+  Trash2,
+  RefreshCw
+} from "lucide-react";
+
 const COLECAO = "tecnicos";
+const EMPRESA_ANTIGA = "empresa-demo";
+const BUCKET = "nivora-tecnicos";
+const MAX_FOTO_MB = 3;
 
 const formularioInicial = {
   nome: "",
@@ -30,22 +40,77 @@ const formularioInicial = {
   status: "active" as Technician["status"]
 };
 
+type TechnicianRow = {
+  id: string;
+  company_id: string;
+  name: string;
+  phone: string | null;
+  qualifications: string[] | null;
+  available: boolean;
+  code: string | null;
+  email: string | null;
+  professional_registration: string | null;
+  admission_date: string | null;
+  service_region: string | null;
+  certifications: string[] | null;
+  status: "active" | "inactive" | "on_leave";
+  photo_path: string | null;
+};
+
+function converterTecnico(row: TechnicianRow): Technician {
+  return {
+    id: row.id,
+    companyId: row.company_id,
+    name: row.name,
+    phone: row.phone || "",
+    qualifications: row.qualifications || [],
+    available: row.available,
+    code: row.code || "",
+    email: row.email || "",
+    professionalRegistration: row.professional_registration || "",
+    admissionDate: row.admission_date || "",
+    serviceRegion: row.service_region || "",
+    certifications: row.certifications || [],
+    status: row.status || "active",
+    photoPath: row.photo_path
+  };
+}
+
+function uuidValido(valor: string) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(valor);
+}
+
 export default function Tecnicos() {
-  const [tecnicos, setTecnicos] = useState<Technician[]>(
-    () => getCollection<Technician>(COLECAO, EMPRESA_DEMO)
-  );
+  const [empresaId, setEmpresaId] = useState("");
+  const [usuarioId, setUsuarioId] = useState("");
+
+  const [tecnicos, setTecnicos] = useState<Technician[]>([]);
+  const [presencas, setPresencas] = useState<TechnicianPresence[]>([]);
+  const [ordens, setOrdens] = useState<MaintenanceOrder[]>([]);
 
   const [form, setForm] = useState(formularioInicial);
   const [editandoId, setEditandoId] = useState<string | null>(null);
 
-  const [presencas] = useState<TechnicianPresence[]>(
-    () => getTechnicianPresence(EMPRESA_DEMO)
-  );
+  const [fotoArquivo, setFotoArquivo] = useState<File | null>(null);
+  const [fotoPreview, setFotoPreview] = useState("");
+  const [fotosSalvas, setFotosSalvas] = useState<Record<string, string>>({});
 
-  const ordens = getCollection<MaintenanceOrder>(
-    "ordens",
-    EMPRESA_DEMO
-  );
+  const [carregando, setCarregando] = useState(true);
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState("");
+  const [mensagem, setMensagem] = useState("");
+
+  useEffect(() => {
+    return () => {
+      if (fotoPreview) {
+        URL.revokeObjectURL(fotoPreview);
+      }
+    };
+  }, [fotoPreview]);
+
+  useEffect(() => {
+    carregarDados();
+  }, []);
 
   function atualizarCampo(campo: string, valor: string | boolean) {
     setForm(atual => ({
@@ -54,56 +119,316 @@ export default function Tecnicos() {
     }));
   }
 
-  function limparFormulario() {
-    setForm(formularioInicial);
-    setEditandoId(null);
-  }
-
-  function salvarTecnico() {
-    if (!form.nome.trim()) {
-      alert("Informe o nome do técnico.");
+  async function carregarDados() {
+    if (!database) {
+      setErro("Supabase não configurado.");
+      setCarregando(false);
       return;
     }
 
-    const dados: Technician = {
-      id: editandoId || crypto.randomUUID(),
-      companyId: EMPRESA_DEMO,
-      name: form.nome.trim(),
-      phone: form.telefone.trim(),
-      qualifications: form.especialidades
-        .split(",")
-        .map(item => item.trim())
-        .filter(Boolean),
-      available: form.disponivel,
-      code: form.codigo.trim(),
-      email: form.email.trim(),
-      professionalRegistration: form.registro.trim(),
-      admissionDate: form.admissao,
-      serviceRegion: form.regiao.trim(),
-      certifications: form.certificacoes
-        .split(",")
-        .map(item => item.trim())
-        .filter(Boolean),
-      status: form.status
-    };
+    setCarregando(true);
+    setErro("");
 
-    if (editandoId) {
-      removeItem(COLECAO, EMPRESA_DEMO, editandoId);
+    try {
+      const {
+        data: { user },
+        error: erroUsuario
+      } = await database.auth.getUser();
+
+      if (erroUsuario || !user) {
+        throw new Error("Usuário não autenticado.");
+      }
+
+      setUsuarioId(user.id);
+
+      const { data: membro, error: erroMembro } = await database
+        .from("company_members")
+        .select("company_id")
+        .eq("user_id", user.id)
+        .limit(1)
+        .maybeSingle();
+
+      if (erroMembro) throw erroMembro;
+
+      if (!membro?.company_id) {
+        throw new Error("Nenhuma empresa está vinculada a este usuário.");
+      }
+
+      const idEmpresa = membro.company_id;
+      setEmpresaId(idEmpresa);
+
+      await migrarTecnicosAntigos(idEmpresa);
+
+      const { data, error } = await database
+        .from("technicians")
+        .select("*")
+        .eq("company_id", idEmpresa)
+        .order("name", { ascending: true });
+
+      if (error) throw error;
+
+      const lista = ((data || []) as TechnicianRow[]).map(converterTecnico);
+
+      setTecnicos(lista);
+      setPresencas(getTechnicianPresence(idEmpresa));
+      setOrdens(
+        getCollection<MaintenanceOrder>("ordens", idEmpresa)
+      );
+
+      await carregarFotos(lista);
+    } catch (error) {
+      setErro(
+        error instanceof Error
+          ? error.message
+          : "Não foi possível carregar os técnicos."
+      );
+    } finally {
+      setCarregando(false);
+    }
+  }
+
+  async function migrarTecnicosAntigos(idEmpresa: string) {
+    if (!database) return;
+
+    const antigos = getCollection<Technician>(
+      COLECAO,
+      EMPRESA_ANTIGA
+    );
+
+    if (antigos.length === 0) return;
+
+    for (const antigo of antigos) {
+      const id = uuidValido(antigo.id)
+        ? antigo.id
+        : crypto.randomUUID();
+
+      const dados = {
+        id,
+        company_id: idEmpresa,
+        name: antigo.name,
+        phone: antigo.phone || "",
+        qualifications: antigo.qualifications || [],
+        available: antigo.available ?? true,
+        code: antigo.code || null,
+        email: antigo.email || null,
+        professional_registration:
+          antigo.professionalRegistration || null,
+        admission_date: antigo.admissionDate || null,
+        service_region: antigo.serviceRegion || null,
+        certifications: antigo.certifications || [],
+        status: antigo.status || "active",
+        photo_path: null
+      };
+
+      const { error } = await database
+        .from("technicians")
+        .insert(dados);
+
+      if (error && error.code !== "23505") {
+        throw error;
+      }
+    }
+  }
+
+  async function carregarFotos(lista: Technician[]) {
+    if (!database) return;
+
+    const resultados: Record<string, string> = {};
+
+    await Promise.all(
+      lista.map(async tecnico => {
+        if (!tecnico.photoPath) return;
+
+        const { data, error } = await database.storage
+          .from(BUCKET)
+          .createSignedUrl(tecnico.photoPath, 3600);
+
+        if (!error && data?.signedUrl) {
+          resultados[tecnico.id] = data.signedUrl;
+        }
+      })
+    );
+
+    setFotosSalvas(resultados);
+  }
+
+  function selecionarFoto(arquivo?: File) {
+    if (!arquivo) return;
+
+    if (!arquivo.type.startsWith("image/")) {
+      setErro("Selecione um arquivo de imagem.");
+      return;
     }
 
-    const atualizados = addItem(
-      COLECAO,
-      EMPRESA_DEMO,
-      dados
-    );
+    if (arquivo.size > MAX_FOTO_MB * 1024 * 1024) {
+      setErro("A foto deve ter no máximo 3 MB.");
+      return;
+    }
 
-    setTecnicos(atualizados);
-    limparFormulario();
+    if (fotoPreview) {
+      URL.revokeObjectURL(fotoPreview);
+    }
 
-    alert(editandoId
-      ? "Cadastro atualizado."
-      : "Técnico cadastrado."
-    );
+    setFotoArquivo(arquivo);
+    setFotoPreview(URL.createObjectURL(arquivo));
+    setErro("");
+  }
+
+  function limparFormulario() {
+    setForm(formularioInicial);
+    setEditandoId(null);
+    setFotoArquivo(null);
+
+    if (fotoPreview) {
+      URL.revokeObjectURL(fotoPreview);
+    }
+
+    setFotoPreview("");
+  }
+
+  async function enviarFoto(
+    tecnicoId: string,
+    arquivo: File
+  ): Promise<string> {
+    if (!database || !empresaId) {
+      throw new Error("Banco de dados indisponível.");
+    }
+
+    const extensao = arquivo.name.split(".").pop()?.toLowerCase() || "jpg";
+    const caminho = `${empresaId}/${tecnicoId}/${crypto.randomUUID()}.${extensao}`;
+
+    const { error } = await database.storage
+      .from(BUCKET)
+      .upload(caminho, arquivo, {
+        contentType: arquivo.type,
+        upsert: false
+      });
+
+    if (error) throw error;
+
+    return caminho;
+  }
+
+  async function salvarTecnico() {
+    if (!database || !empresaId) return;
+
+    if (!form.nome.trim()) {
+      setErro("Informe o nome do técnico.");
+      return;
+    }
+
+    if (fotoArquivo && !fotoPreview) {
+      setErro("Confira a foto selecionada.");
+      return;
+    }
+
+    setSalvando(true);
+    setErro("");
+    setMensagem("");
+
+    try {
+      const id = editandoId || crypto.randomUUID();
+
+      const dados = {
+        id,
+        company_id: empresaId,
+        name: form.nome.trim(),
+        phone: form.telefone.trim(),
+        email: form.email.trim() || null,
+        code: form.codigo.trim() || null,
+        professional_registration: form.registro.trim() || null,
+        admission_date: form.admissao || null,
+        service_region: form.regiao.trim() || null,
+        qualifications: form.especialidades
+          .split(",")
+          .map(item => item.trim())
+          .filter(Boolean),
+        certifications: form.certificacoes
+          .split(",")
+          .map(item => item.trim())
+          .filter(Boolean),
+        available: form.disponivel,
+        status: form.status || "active"
+      };
+
+      let caminhoFoto: string | null | undefined;
+
+      if (fotoArquivo) {
+        caminhoFoto = await enviarFoto(id, fotoArquivo);
+      }
+
+      const dadosComFoto = {
+        ...dados,
+        ...(caminhoFoto ? { photo_path: caminhoFoto } : {})
+      };
+
+      const { error } = await database
+        .from("technicians")
+        .upsert(dadosComFoto, { onConflict: "id" });
+
+      if (error) {
+        if (caminhoFoto) {
+          await database.storage.from(BUCKET).remove([caminhoFoto]);
+        }
+        throw error;
+      }
+
+      if (caminhoFoto && editandoId) {
+        const antigo = tecnicos.find(item => item.id === editandoId);
+
+        if (antigo?.photoPath) {
+          await database.storage.from(BUCKET).remove([
+            antigo.photoPath
+          ]);
+        }
+      }
+
+      limparFormulario();
+      setMensagem(
+        editandoId
+          ? "Cadastro atualizado com sucesso."
+          : "Técnico cadastrado com sucesso."
+      );
+
+      await carregarDados();
+    } catch (error) {
+      setErro(
+        error instanceof Error
+          ? error.message
+          : "Não foi possível salvar o técnico."
+      );
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  async function removerFoto(tecnico: Technician) {
+    if (!database || !tecnico.photoPath) return;
+
+    if (!confirm("Deseja remover a foto deste técnico?")) return;
+
+    try {
+      const { error } = await database
+        .from("technicians")
+        .update({ photo_path: null })
+        .eq("id", tecnico.id)
+        .eq("company_id", empresaId);
+
+      if (error) throw error;
+
+      await database.storage
+        .from(BUCKET)
+        .remove([tecnico.photoPath]);
+
+      setMensagem("Foto removida.");
+      await carregarDados();
+    } catch (error) {
+      setErro(
+        error instanceof Error
+          ? error.message
+          : "Não foi possível remover a foto."
+      );
+    }
   }
 
   function editarTecnico(tecnico: Technician) {
@@ -123,23 +448,54 @@ export default function Tecnicos() {
       status: tecnico.status || "active"
     });
 
+    setFotoArquivo(null);
+
+    if (fotoPreview) {
+      URL.revokeObjectURL(fotoPreview);
+    }
+
+    setFotoPreview("");
+
     window.scrollTo({
       top: 0,
       behavior: "smooth"
     });
   }
 
-  function excluirTecnico(id: string) {
-    if (!confirm("Deseja excluir este cadastro?")) return;
+  async function excluirTecnico(tecnico: Technician) {
+    if (!database) return;
 
-    removeItem(COLECAO, EMPRESA_DEMO, id);
+    if (!confirm(`Deseja excluir o cadastro de ${tecnico.name}?`)) {
+      return;
+    }
 
-    setTecnicos(lista =>
-      lista.filter(tecnico => tecnico.id !== id)
-    );
+    try {
+      const { error } = await database
+        .from("technicians")
+        .delete()
+        .eq("id", tecnico.id)
+        .eq("company_id", empresaId);
 
-    if (editandoId === id) {
-      limparFormulario();
+      if (error) throw error;
+
+      if (tecnico.photoPath) {
+        await database.storage
+          .from(BUCKET)
+          .remove([tecnico.photoPath]);
+      }
+
+      if (editandoId === tecnico.id) {
+        limparFormulario();
+      }
+
+      setMensagem("Técnico excluído.");
+      await carregarDados();
+    } catch (error) {
+      setErro(
+        error instanceof Error
+          ? error.message
+          : "Não foi possível excluir o técnico."
+      );
     }
   }
 
@@ -176,22 +532,10 @@ export default function Tecnicos() {
   }
 
   function contarAtendimentos(tecnicoId: string) {
-    return ordens.filter(ordem =>
+    return ordens.filter((ordem: MaintenanceOrder) =>
       ordem.technicianId === tecnicoId &&
       ["pending", "assigned", "in_progress"].includes(ordem.status)
     ).length;
-  }
-
-  function formatarData(data: string | null | undefined) {
-    if (!data) return "Sem registro";
-
-    const dataValida = new Date(data);
-
-    if (Number.isNaN(dataValida.getTime())) {
-      return "Sem registro";
-    }
-
-    return dataValida.toLocaleString("pt-BR");
   }
 
   const disponiveis = tecnicos.filter(
@@ -202,6 +546,15 @@ export default function Tecnicos() {
     tecnico => obterStatus(tecnico).texto !== "Desconectado"
   ).length;
 
+  if (carregando) {
+    return (
+      <div className="module-page">
+        <RefreshCw size={24} />
+        <p>Carregando equipe...</p>
+      </div>
+    );
+  }
+
   return (
     <div className="module-page">
       <h2>NIVORA TECH</h2>
@@ -209,6 +562,18 @@ export default function Tecnicos() {
       <p>
         Gestão profissional, presença e acompanhamento da equipe.
       </p>
+
+      {erro && (
+        <div className="card" style={{ color: "#dc2626" }}>
+          {erro}
+        </div>
+      )}
+
+      {mensagem && (
+        <div className="card" style={{ color: "#16a34a" }}>
+          {mensagem}
+        </div>
+      )}
 
       <h3>Painel de equipe</h3>
 
@@ -222,7 +587,7 @@ export default function Tecnicos() {
       <h3>Monitoramento da equipe</h3>
 
       {tecnicos.length === 0 && (
-        <p>Cadastre técnicos para visualizar a equipe.</p>
+        <p>Nenhum técnico cadastrado ainda.</p>
       )}
 
       {tecnicos.map(tecnico => {
@@ -233,7 +598,28 @@ export default function Tecnicos() {
 
         return (
           <div className="card" key={tecnico.id}>
-            <strong>{tecnico.name}</strong>
+            <div style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 14
+            }}>
+              {fotosSalvas[tecnico.id] ? (
+                <img
+                  src={fotosSalvas[tecnico.id]}
+                  alt={`Foto de ${tecnico.name}`}
+                  style={{
+                    width: 64,
+                    height: 64,
+                    borderRadius: "50%",
+                    objectFit: "cover"
+                  }}
+                />
+              ) : (
+                <UserRound size={42} />
+              )}
+
+              <strong>{tecnico.name}</strong>
+            </div>
 
             <p>
               <span
@@ -246,28 +632,15 @@ export default function Tecnicos() {
                   marginRight: 8
                 }}
               />
-
               <strong style={{ color: status.cor }}>
                 {status.texto}
               </strong>
             </p>
 
             <p>Código: {tecnico.code || "Não informado"}</p>
-
-            <p>
-              Última atividade:{" "}
-              {formatarData(presenca?.lastSeenAt)}
-            </p>
-
-            <p>
-              Atendimentos em andamento:{" "}
-              {contarAtendimentos(tecnico.id)}
-            </p>
-
-            <p>
-              Região: {tecnico.serviceRegion || "Não informada"}
-            </p>
-
+            <p>Última atividade: {presenca?.lastSeenAt || "Sem registro"}</p>
+            <p>Atendimentos em andamento: {contarAtendimentos(tecnico.id)}</p>
+            <p>Região: {tecnico.serviceRegion || "Não informada"}</p>
             <p>
               Especialidades:{" "}
               {tecnico.qualifications?.join(", ") || "Não informadas"}
@@ -280,118 +653,202 @@ export default function Tecnicos() {
         {editandoId ? "Editar técnico" : "Cadastrar novo técnico"}
       </h3>
 
-      <label>Nome completo</label>
-      <input
-        value={form.nome}
-        onChange={e => atualizarCampo("nome", e.target.value)}
-        placeholder="Nome completo"
-      />
+      <div className="card">
+        <label>Foto do técnico</label>
 
-      <label>Código de identificação</label>
-      <input
-        value={form.codigo}
-        onChange={e => atualizarCampo("codigo", e.target.value)}
-        placeholder="Ex.: TEC-001"
-      />
+        <div style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 14,
+          margin: "12px 0"
+        }}>
+          {fotoPreview ? (
+            <img
+              src={fotoPreview}
+              alt="Prévia da foto"
+              style={{
+                width: 90,
+                height: 90,
+                borderRadius: "50%",
+                objectFit: "cover"
+              }}
+            />
+          ) : editandoId && fotosSalvas[editandoId] ? (
+            <img
+              src={fotosSalvas[editandoId]}
+              alt="Foto atual"
+              style={{
+                width: 90,
+                height: 90,
+                borderRadius: "50%",
+                objectFit: "cover"
+              }}
+            />
+          ) : (
+            <UserRound size={55} />
+          )}
 
-      <label>Telefone</label>
-      <input
-        value={form.telefone}
-        onChange={e => atualizarCampo("telefone", e.target.value)}
-        placeholder="Telefone de contato"
-      />
+          <label className="nav-button" style={{ cursor: "pointer" }}>
+            <Camera size={18} />
+            Escolher foto
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              style={{ display: "none" }}
+              onChange={event => selecionarFoto(event.target.files?.[0])}
+            />
+          </label>
+        </div>
 
-      <label>E-mail</label>
-      <input
-        type="email"
-        value={form.email}
-        onChange={e => atualizarCampo("email", e.target.value)}
-        placeholder="E-mail profissional"
-      />
+        <small>JPG, PNG ou WEBP. Máximo de 3 MB.</small>
 
-      <label>Registro profissional</label>
-      <input
-        value={form.registro}
-        onChange={e => atualizarCampo("registro", e.target.value)}
-        placeholder="Registro, se aplicável"
-      />
+        {editandoId && tecnicos.find(item => item.id === editandoId)?.photoPath && (
+          <button
+            type="button"
+            onClick={() => {
+              const tecnico = tecnicos.find(item => item.id === editandoId);
+              if (tecnico) void removerFoto(tecnico);
+            }}
+          >
+            Remover foto atual
+          </button>
+        )}
 
-      <label>Data de admissão</label>
-      <input
-        type="date"
-        value={form.admissao}
-        onChange={e => atualizarCampo("admissao", e.target.value)}
-      />
+        <label>Nome completo</label>
+        <input
+          value={form.nome}
+          onChange={e => atualizarCampo("nome", e.target.value)}
+          placeholder="Nome completo"
+        />
 
-      <label>Região de atendimento</label>
-      <input
-        value={form.regiao}
-        onChange={e => atualizarCampo("regiao", e.target.value)}
-        placeholder="Ex.: Montes Claros e região"
-      />
+        <label>Código de identificação</label>
+        <input
+          value={form.codigo}
+          onChange={e => atualizarCampo("codigo", e.target.value)}
+          placeholder="Ex.: TEC-001"
+        />
 
-      <label>Especialidades</label>
-      <input
-        value={form.especialidades}
-        onChange={e => atualizarCampo("especialidades", e.target.value)}
-        placeholder="Elétrica, mecânica, manutenção"
-      />
+        <label>Telefone</label>
+        <input
+          value={form.telefone}
+          onChange={e => atualizarCampo("telefone", e.target.value)}
+          placeholder="Telefone de contato"
+        />
 
-      <label>Certificações e treinamentos</label>
-      <input
-        value={form.certificacoes}
-        onChange={e => atualizarCampo("certificacoes", e.target.value)}
-        placeholder="Separe os itens por vírgula"
-      />
+        <label>E-mail</label>
+        <input
+          type="email"
+          value={form.email}
+          onChange={e => atualizarCampo("email", e.target.value)}
+          placeholder="E-mail profissional"
+        />
 
-      <label>Situação profissional</label>
-      <select
-        value={form.status}
-        onChange={e => atualizarCampo("status", e.target.value)}
-      >
-        <option value="active">Ativo</option>
-        <option value="inactive">Inativo</option>
-        <option value="on_leave">Afastado</option>
-      </select>
+        <label>Registro profissional</label>
+        <input
+          value={form.registro}
+          onChange={e => atualizarCampo("registro", e.target.value)}
+          placeholder="Registro, se aplicável"
+        />
 
-      <label>Disponibilidade para atendimento</label>
-      <select
-        value={form.disponivel ? "sim" : "nao"}
-        onChange={e =>
-          atualizarCampo("disponivel", e.target.value === "sim")
-        }
-      >
-        <option value="sim">Disponível</option>
-        <option value="nao">Indisponível</option>
-      </select>
+        <label>Data de admissão</label>
+        <input
+          type="date"
+          value={form.admissao}
+          onChange={e => atualizarCampo("admissao", e.target.value)}
+        />
 
-      <button className="primary" onClick={salvarTecnico}>
-        {editandoId ? "Salvar alterações" : "Cadastrar técnico"}
-      </button>
+        <label>Região de atendimento</label>
+        <input
+          value={form.regiao}
+          onChange={e => atualizarCampo("regiao", e.target.value)}
+          placeholder="Ex.: Montes Claros e região"
+        />
 
-      {editandoId && (
-        <button onClick={limparFormulario}>
-          Cancelar edição
+        <label>Especialidades</label>
+        <input
+          value={form.especialidades}
+          onChange={e => atualizarCampo("especialidades", e.target.value)}
+          placeholder="Elétrica, mecânica, manutenção"
+        />
+
+        <label>Certificações e treinamentos</label>
+        <input
+          value={form.certificacoes}
+          onChange={e => atualizarCampo("certificacoes", e.target.value)}
+          placeholder="Separe os itens por vírgula"
+        />
+
+        <label>Situação profissional</label>
+        <select
+          value={form.status}
+          onChange={e => atualizarCampo("status", e.target.value)}
+        >
+          <option value="active">Ativo</option>
+          <option value="inactive">Inativo</option>
+          <option value="on_leave">Afastado</option>
+        </select>
+
+        <label>Disponibilidade para atendimento</label>
+        <select
+          value={form.disponivel ? "sim" : "nao"}
+          onChange={e =>
+            atualizarCampo("disponivel", e.target.value === "sim")
+          }
+        >
+          <option value="sim">Disponível</option>
+          <option value="nao">Indisponível</option>
+        </select>
+
+        <button
+          className="primary"
+          onClick={salvarTecnico}
+          disabled={salvando}
+        >
+          {salvando
+            ? "Salvando..."
+            : editandoId
+              ? "Salvar alterações"
+              : "Cadastrar técnico"}
         </button>
-      )}
+
+        {editandoId && (
+          <button onClick={limparFormulario}>
+            Cancelar edição
+          </button>
+        )}
+      </div>
 
       <h3>Técnicos cadastrados ({tecnicos.length})</h3>
 
-      {tecnicos.length === 0 && (
-        <p>Nenhum técnico cadastrado ainda.</p>
-      )}
-
       {tecnicos.map(tecnico => (
         <div className="card" key={tecnico.id}>
-          <strong>{tecnico.name}</strong>
+          <div style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 12
+          }}>
+            {fotosSalvas[tecnico.id] ? (
+              <img
+                src={fotosSalvas[tecnico.id]}
+                alt={`Foto de ${tecnico.name}`}
+                style={{
+                  width: 58,
+                  height: 58,
+                  borderRadius: "50%",
+                  objectFit: "cover"
+                }}
+              />
+            ) : (
+              <UserRound size={38} />
+            )}
+
+            <strong>{tecnico.name}</strong>
+          </div>
 
           <p>Código: {tecnico.code || "Não informado"}</p>
           <p>Telefone: {tecnico.phone || "Não informado"}</p>
           <p>E-mail: {tecnico.email || "Não informado"}</p>
-          <p>
-            Registro:{" "}
-            {tecnico.professionalRegistration || "Não informado"}
-          </p>
+          <p>Registro: {tecnico.professionalRegistration || "Não informado"}</p>
           <p>Admissão: {tecnico.admissionDate || "Não informada"}</p>
           <p>Região: {tecnico.serviceRegion || "Não informada"}</p>
 
@@ -424,14 +881,21 @@ export default function Tecnicos() {
             className="primary"
             onClick={() => editarTecnico(tecnico)}
           >
+            <Pencil size={16} />
             Editar
           </button>
 
-          <button onClick={() => excluirTecnico(tecnico.id)}>
+          <button onClick={() => excluirTecnico(tecnico)}>
+            <Trash2 size={16} />
             Excluir
           </button>
         </div>
       ))}
+
+      <button onClick={carregarDados}>
+        <RefreshCw size={16} />
+        Atualizar equipe
+      </button>
     </div>
   );
 }
