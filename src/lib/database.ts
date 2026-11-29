@@ -1,3 +1,4 @@
+
 import { createClient } from "@supabase/supabase-js";
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
@@ -7,6 +8,32 @@ export const database = supabaseUrl && supabaseAnonKey
   ? createClient(supabaseUrl, supabaseAnonKey)
   : null;
 
-export function isDatabaseConnected(): boolean {
+export function isDatabaseConfigured(): boolean {
   return database !== null;
+}
+
+export async function testarConexao() {
+  if (!database) {
+    return {
+      conectado: false,
+      mensagem: "Configurações do Supabase não encontradas."
+    };
+  }
+
+  const { error } = await database
+    .from("companies")
+    .select("id")
+    .limit(1);
+
+  if (error) {
+    return {
+      conectado: false,
+      mensagem: error.message
+    };
+  }
+
+  return {
+    conectado: true,
+    mensagem: "Conexão com Supabase funcionando."
+  };
 }
