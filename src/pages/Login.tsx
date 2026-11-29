@@ -1,17 +1,26 @@
+
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { database } from "../lib/database";
-import { Database, LockKeyhole, Mail } from "lucide-react";
+import {
+  Database,
+  LockKeyhole,
+  Mail,
+  ArrowLeft
+} from "lucide-react";
 
 export default function Login() {
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState("");
+  const [mensagem, setMensagem] = useState("");
+  const [recuperacao, setRecuperacao] = useState(false);
 
   async function entrar(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setErro("");
+    setMensagem("");
 
     if (!database) {
       setErro("Banco de dados não configurado.");
@@ -36,6 +45,57 @@ export default function Login() {
     }
   }
 
+  async function recuperarSenha(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setErro("");
+    setMensagem("");
+
+    if (!database) {
+      setErro("Banco de dados não configurado.");
+      return;
+    }
+
+    if (!email.trim()) {
+      setErro("Informe seu e-mail para recuperar a senha.");
+      return;
+    }
+
+    setCarregando(true);
+
+    try {
+      const { error } = await database.auth.resetPasswordForEmail(
+        email.trim(),
+        {
+          redirectTo: `${window.location.origin}/Nivora/?definir-senha=1`
+        }
+      );
+
+      if (error) {
+        setErro("Não foi possível enviar o link. Confira o e-mail e tente novamente.");
+      } else {
+        setMensagem(
+          "Se o e-mail estiver cadastrado, você receberá um link para redefinir sua senha. Confira também a caixa de spam."
+        );
+      }
+    } catch {
+      setErro("Não foi possível conectar ao servidor.");
+    } finally {
+      setCarregando(false);
+    }
+  }
+
+  function abrirRecuperacao() {
+    setErro("");
+    setMensagem("");
+    setRecuperacao(true);
+  }
+
+  function voltarLogin() {
+    setErro("");
+    setMensagem("");
+    setRecuperacao(false);
+  }
+
   return (
     <main className="login-container">
       <section className="login-card">
@@ -45,44 +105,99 @@ export default function Login() {
           <p>A memória técnica de cada elevador.</p>
         </div>
 
-        <h2>Acesse sua conta</h2>
-        <p className="login-description">
-          Entre na plataforma de gestão de elevadores.
-        </p>
+        {recuperacao ? (
+          <>
+            <h2>Recuperar senha</h2>
 
-        <form onSubmit={entrar}>
-          <label htmlFor="email">E-mail</label>
-          <div className="login-input">
-            <Mail size={18} />
-            <input
-              id="email"
-              type="email"
-              value={email}
-              onChange={event => setEmail(event.target.value)}
-              placeholder="seu@email.com"
-              required
-            />
-          </div>
+            <p className="login-description">
+              Informe seu e-mail para receber o link de redefinição de senha.
+            </p>
 
-          <label htmlFor="senha">Senha</label>
-          <div className="login-input">
-            <LockKeyhole size={18} />
-            <input
-              id="senha"
-              type="password"
-              value={senha}
-              onChange={event => setSenha(event.target.value)}
-              placeholder="Sua senha"
-              required
-            />
-          </div>
+            <form onSubmit={recuperarSenha}>
+              <label htmlFor="email">E-mail</label>
 
-          {erro && <p className="login-error">{erro}</p>}
+              <div className="login-input">
+                <Mail size={18} />
+                <input
+                  id="email"
+                  type="email"
+                  value={email}
+                  onChange={event => setEmail(event.target.value)}
+                  placeholder="seu@email.com"
+                  required
+                />
+              </div>
 
-          <button type="submit" disabled={carregando}>
-            {carregando ? "Entrando..." : "Entrar no NIVORA"}
-          </button>
-        </form>
+              {erro && <p className="login-error">{erro}</p>}
+
+              {mensagem && <p>{mensagem}</p>}
+
+              <button type="submit" disabled={carregando}>
+                {carregando ? "Enviando..." : "Enviar link de recuperação"}
+              </button>
+            </form>
+
+            <button
+              type="button"
+              onClick={voltarLogin}
+              disabled={carregando}
+            >
+              <ArrowLeft size={16} />
+              Voltar para o login
+            </button>
+          </>
+        ) : (
+          <>
+            <h2>Acesse sua conta</h2>
+
+            <p className="login-description">
+              Entre na plataforma de gestão de elevadores.
+            </p>
+
+            <form onSubmit={entrar}>
+              <label htmlFor="email">E-mail</label>
+
+              <div className="login-input">
+                <Mail size={18} />
+                <input
+                  id="email"
+                  type="email"
+                  value={email}
+                  onChange={event => setEmail(event.target.value)}
+                  placeholder="seu@email.com"
+                  required
+                />
+              </div>
+
+              <label htmlFor="senha">Senha</label>
+
+              <div className="login-input">
+                <LockKeyhole size={18} />
+                <input
+                  id="senha"
+                  type="password"
+                  value={senha}
+                  onChange={event => setSenha(event.target.value)}
+                  placeholder="Sua senha"
+                  required
+                />
+              </div>
+
+              <button
+                type="button"
+                onClick={abrirRecuperacao}
+              >
+                Esqueci minha senha
+              </button>
+
+              {erro && <p className="login-error">{erro}</p>}
+
+              <button type="submit" disabled={carregando}>
+                {carregando ? "Entrando..." : "Entrar no NIVORA"}
+              </button>
+            </form>
+          </>
+        )}
 
         <small>
           Acesso restrito a usuários autorizados.
