@@ -5,7 +5,7 @@ import type { Session } from "@supabase/supabase-js";
 import Login from "./pages/Login";
 import Clientes from "./pages/Clientes";
 import Elevadores from "./pages/Elevadores";
-import Tecnicos from "./pages/Tecnicos";
+import Tech from "./pages/Tech";
 import Admin from "./pages/Admin";
 import DefinirSenha from "./pages/DefinirSenha";
 import { database, testarConexao } from "./lib/database";
@@ -958,7 +958,7 @@ export default function App() {
             )}
           </>
         ) : activeModule === "tech" ? (
-          <Tecnicos />
+          <Tech />
         ) : activeModule === "dashboard" ? (
           <>
             <div className="welcome">
