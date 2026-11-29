@@ -6,6 +6,7 @@ import Login from "./pages/Login";
 import Clientes from "./pages/Clientes";
 import Tecnicos from "./pages/Tecnicos";
 import Admin from "./pages/Admin";
+import DefinirSenha from "./pages/DefinirSenha";
 import { database, testarConexao } from "./lib/database";
 
 import {
@@ -59,12 +60,26 @@ const modules = [
   }
 ];
 
+function conviteNaUrl() {
+  const parametros = new URLSearchParams(window.location.search);
+  const hash = new URLSearchParams(
+    window.location.hash.replace(/^#/, "")
+  );
+
+  return (
+    parametros.get("definir-senha") === "1" ||
+    hash.get("type") === "invite" ||
+    hash.get("type") === "recovery"
+  );
+}
+
 export default function App() {
   const [activeModule, setActiveModule] = useState<string | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [verificando, setVerificando] = useState(true);
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
   const [verificandoAdmin, setVerificandoAdmin] = useState(true);
+  const [modoDefinirSenha, setModoDefinirSenha] = useState(conviteNaUrl);
 
   const [testando, setTestando] = useState(false);
   const [resultado, setResultado] = useState<{
@@ -130,9 +145,7 @@ export default function App() {
           .eq("user_id", session.user.id)
           .maybeSingle();
 
-        if (error) {
-          throw error;
-        }
+        if (error) throw error;
 
         if (ativo) {
           setIsPlatformAdmin(Boolean(data));
@@ -174,7 +187,6 @@ export default function App() {
     if (!session || verificandoAdmin || !activeModule) return;
 
     const chave = `nivora_active_module_${session.user.id}`;
-
     sessionStorage.setItem(chave, activeModule);
   }, [activeModule, session?.user.id, verificandoAdmin]);
 
@@ -218,6 +230,34 @@ export default function App() {
     }
 
     setActiveModule(null);
+  }
+
+  function concluirDefinicaoSenha() {
+    window.history.replaceState(
+      null,
+      "",
+      window.location.pathname
+    );
+
+    setModoDefinirSenha(false);
+  }
+
+  if (modoDefinirSenha) {
+    if (verificando) {
+      return (
+        <main className="app">
+          <div className="module-page">
+            <Database size={38} />
+            <h2>NIVORA</h2>
+            <p>Validando convite...</p>
+          </div>
+        </main>
+      );
+    }
+
+    return (
+      <DefinirSenha onConcluido={concluirDefinicaoSenha} />
+    );
   }
 
   if (
