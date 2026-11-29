@@ -9,6 +9,7 @@ import Tech from "./pages/Tech";
 import Admin from "./pages/Admin";
 import DefinirSenha from "./pages/DefinirSenha";
 import PainelTecnico from "./pages/PainelTecnico";
+import AlertasGestao from "./pages/AlertasGestao";
 
 import { database, testarConexao } from "./lib/database";
 
@@ -62,6 +63,13 @@ const modules = [
     icon: Database
   }
 ];
+
+const managementAlertsModule = {
+  id: "team-alerts",
+  name: "NIVORA GESTÃO",
+  description: "Alertas de visualização de notificações pelos técnicos.",
+  icon: ClipboardList
+};
 
 type CompanyRole = "administrator" | "supervisor" | "technician";
 
@@ -117,6 +125,10 @@ export default function App() {
   ).trim();
 
   const primeiroNome = nomeCompleto.split(/\s+/)[0];
+
+  const isGestor =
+    companyRole === "administrator" ||
+    companyRole === "supervisor";
 
   useEffect(() => {
     if (!database) {
@@ -294,7 +306,8 @@ export default function App() {
 
     const paginaValida =
       modules.some(module => module.id === paginaSalva) ||
-      (paginaSalva === "admin" && isPlatformAdmin);
+      (paginaSalva === "admin" && isPlatformAdmin) ||
+      (paginaSalva === "team-alerts" && isGestor);
 
     setActiveModule(
       paginaValida ? paginaSalva : "dashboard"
@@ -332,6 +345,12 @@ export default function App() {
       setActiveModule("dashboard");
     }
   }, [isPlatformAdmin, activeModule]);
+
+  useEffect(() => {
+    if (!isGestor && activeModule === "team-alerts") {
+      setActiveModule("dashboard");
+    }
+  }, [isGestor, activeModule]);
 
   async function verificarSupabase() {
     setTestando(true);
@@ -447,18 +466,21 @@ export default function App() {
     );
   }
 
-  const visibleModules = isPlatformAdmin
-    ? [
-        ...modules,
-        {
-          id: "admin",
-          name: "NIVORA ADMIN",
-          description:
-            "Administração geral da plataforma e cadastro de empresas.",
-          icon: ShieldCheck
-        }
-      ]
-    : modules;
+  const visibleModules = [
+    ...modules,
+    ...(isGestor ? [managementAlertsModule] : []),
+    ...(isPlatformAdmin
+      ? [
+          {
+            id: "admin",
+            name: "NIVORA ADMIN",
+            description:
+              "Administração geral da plataforma e cadastro de empresas.",
+            icon: ShieldCheck
+          }
+        ]
+      : [])
+  ];
 
   const selected = visibleModules.find(
     module => module.id === activeModule
@@ -536,6 +558,8 @@ export default function App() {
 
         {activeModule === "admin" && isPlatformAdmin ? (
           <Admin />
+        ) : activeModule === "team-alerts" && isGestor ? (
+          <AlertasGestao />
         ) : activeModule === "connect" ? (
           <>
             <div className="card">
