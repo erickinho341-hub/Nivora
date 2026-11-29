@@ -36,7 +36,13 @@ type Visita = {
   instructions: string | null;
 };
 
-const frequencias = ["Mensal", "Trimestral", "Semestral", "Anual"];
+const frequencias = [
+  "Mensal",
+  "Bimestral",
+  "Trimestral",
+  "Semestral",
+  "Anual"
+];
 
 const meses = [
   "Janeiro", "Fevereiro", "Março", "Abril",
