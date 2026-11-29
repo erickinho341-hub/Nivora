@@ -2,9 +2,10 @@
 import { useEffect, useState, type FormEvent } from "react";
 import {
   CalendarDays, ClipboardList, Plus, Layers, RefreshCw,
-  Search, Users, Package, Trash2
+  Search, Users, Package, Trash2, ImagePlus, Video
 } from "lucide-react";
 import { database } from "../lib/database";
+import EvidenciasManutencao from "./EvidenciasManutencao";
 
 type Tecnico = { id: string; name: string };
 type Elevador = { id: string; identification: string; client_id: string };
@@ -54,6 +55,11 @@ type Aprovacao = {
   decision: string;
   comments: string | null;
   reviewed_at: string;
+};
+
+type ContagemEvidencias = {
+  fotos: number;
+  videos: number;
 };
 
 const frequencias = ["Mensal", "Bimestral", "Trimestral", "Semestral", "Anual"];
@@ -150,6 +156,8 @@ export default function Planejamento() {
   const [itensChecklist, setItensChecklist] = useState<ChecklistItem[]>([]);
   const [pecas, setPecas] = useState<Peca[]>([]);
   const [aprovacoes, setAprovacoes] = useState<Aprovacao[]>([]);
+  const [contagemEvidencias, setContagemEvidencias] =
+    useState<Record<string, ContagemEvidencias>>({});
 
   const [tecnicoId, setTecnicoId] = useState("");
 
@@ -268,6 +276,7 @@ export default function Planejamento() {
         setItensChecklist([]);
         setPecas([]);
         setAprovacoes([]);
+        setContagemEvidencias({});
         return;
       }
 
@@ -290,10 +299,11 @@ export default function Planejamento() {
         setItensChecklist([]);
         setPecas([]);
         setAprovacoes([]);
+        setContagemEvidencias({});
         return;
       }
 
-      const [rr, rp, ra] = await Promise.all([
+      const [rr, rp, ra, rm] = await Promise.all([
         database.from("maintenance_checklist_results")
           .select("*")
           .eq("company_id", companyId)
@@ -307,18 +317,44 @@ export default function Planejamento() {
         database.from("maintenance_approvals")
           .select("*")
           .eq("company_id", companyId)
+          .in("plan_item_id", idsVisitas),
+
+        database.from("maintenance_media")
+          .select("plan_item_id, media_type")
+          .eq("company_id", companyId)
           .in("plan_item_id", idsVisitas)
       ]);
 
       if (rr.error) throw rr.error;
       if (rp.error) throw rp.error;
       if (ra.error) throw ra.error;
+      if (rm.error) throw rm.error;
 
       const listaResultados = (rr.data || []) as ChecklistResultado[];
 
       setResultados(listaResultados);
       setPecas((rp.data || []) as Peca[]);
       setAprovacoes((ra.data || []) as Aprovacao[]);
+
+      const contagens: Record<string, ContagemEvidencias> = {};
+
+      for (const visitaId of idsVisitas) {
+        contagens[visitaId] = { fotos: 0, videos: 0 };
+      }
+
+      for (const item of rm.data || []) {
+        if (!contagens[item.plan_item_id]) {
+          contagens[item.plan_item_id] = { fotos: 0, videos: 0 };
+        }
+
+        if (item.media_type === "photo") {
+          contagens[item.plan_item_id].fotos++;
+        } else if (item.media_type === "video") {
+          contagens[item.plan_item_id].videos++;
+        }
+      }
+
+      setContagemEvidencias(contagens);
 
       const idsChecklist = [
         ...new Set(listaResultados.map(item => item.checklist_item_id))
@@ -552,7 +588,7 @@ export default function Planejamento() {
     setExcluindoId(visita.id);
 
     try {
-      const [checklist, pecasRegistradas, historico] = await Promise.all([
+      const [checklist, pecasRegistradas, historico, evidencias] = await Promise.all([
         database.from("maintenance_checklist_results")
           .select("id")
           .eq("company_id", companyId)
@@ -569,20 +605,28 @@ export default function Planejamento() {
           .select("id")
           .eq("company_id", companyId)
           .eq("plan_item_id", visita.id)
+          .limit(1),
+
+        database.from("maintenance_media")
+          .select("id")
+          .eq("company_id", companyId)
+          .eq("plan_item_id", visita.id)
           .limit(1)
       ]);
 
       if (checklist.error) throw checklist.error;
       if (pecasRegistradas.error) throw pecasRegistradas.error;
       if (historico.error) throw historico.error;
+      if (evidencias.error) throw evidencias.error;
 
       if (
         (checklist.data || []).length ||
         (pecasRegistradas.data || []).length ||
-        (historico.data || []).length
+        (historico.data || []).length ||
+        (evidencias.data || []).length
       ) {
         throw new Error(
-          "Esta manutenção já possui registros. Para preservar o histórico, ela não pode ser excluída."
+          "Esta manutenção já possui registros ou evidências. Para preservar o histórico, ela não pode ser excluída."
         );
       }
 
@@ -626,6 +670,14 @@ export default function Planejamento() {
       item.plan_item_id === visitaId &&
       ["identified", "awaiting_approval", "approved", "ordered"].includes(item.status)
     );
+  }
+
+  function quantidadeFotos(visitaId: string) {
+    return contagemEvidencias[visitaId]?.fotos || 0;
+  }
+
+  function quantidadeVideos(visitaId: string) {
+    return contagemEvidencias[visitaId]?.videos || 0;
   }
 
   const tecnicoSelecionado = tecnicos.find(item => item.id === tecnicoId);
@@ -787,6 +839,9 @@ export default function Planejamento() {
                 item => item.id === visita.elevator_id
               )?.client_id || "";
 
+              const fotos = quantidadeFotos(visita.id);
+              const videos = quantidadeVideos(visita.id);
+
               return (
                 <details
                   key={visita.id}
@@ -864,6 +919,26 @@ export default function Planejamento() {
                         </span>
                       )}
                     </div>
+
+                    <div style={{
+                      display: "flex",
+                      flexWrap: "wrap",
+                      alignItems: "center",
+                      gap: 12,
+                      marginTop: 8,
+                      color: "#475569",
+                      fontSize: 11
+                    }}>
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                        <ImagePlus size={13} />
+                        {fotos} foto(s)
+                      </span>
+
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                        <Video size={13} />
+                        {videos} vídeo(s)
+                      </span>
+                    </div>
                   </summary>
 
                   <div style={{
@@ -921,6 +996,11 @@ export default function Planejamento() {
                       ))
                     )}
 
+                    <EvidenciasManutencao
+                      companyId={companyId}
+                      visitaId={visita.id}
+                    />
+
                     <h4>Histórico de aprovação ({aprovacoesVisita.length})</h4>
 
                     {aprovacoesVisita.length === 0 ? (
@@ -943,10 +1023,6 @@ export default function Planejamento() {
                         </div>
                       ))
                     )}
-
-                    <p style={{ color: "#64748b", fontSize: 12, marginTop: 12 }}>
-                      Fotos e vídeos serão integrados nesta área na próxima etapa.
-                    </p>
 
                     {visita.status === "scheduled" && (
                       <button
