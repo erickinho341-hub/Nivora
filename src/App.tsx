@@ -9,6 +9,7 @@ import Tech from "./pages/Tech";
 import Admin from "./pages/Admin";
 import DefinirSenha from "./pages/DefinirSenha";
 import PainelTecnico from "./pages/PainelTecnico";
+import PainelCliente from "./pages/PainelCliente";
 import AlertasGestao from "./pages/AlertasGestao";
 
 import { database, testarConexao } from "./lib/database";
@@ -71,7 +72,11 @@ const managementAlertsModule = {
   icon: ClipboardList
 };
 
-type CompanyRole = "administrator" | "supervisor" | "technician";
+type CompanyRole =
+  | "administrator"
+  | "supervisor"
+  | "technician"
+  | "client";
 
 type TechnicianProfile = {
   id: string;
@@ -223,6 +228,8 @@ export default function App() {
       }
 
       setVerificandoPerfil(true);
+      setCompanyRole(null);
+      setTecnico(null);
 
       try {
         const { data: membro, error: erroMembro } = await database
@@ -235,10 +242,20 @@ export default function App() {
         if (erroMembro) throw erroMembro;
 
         if (!membro) {
+          const { data: cadastroCliente, error: erroCliente } =
+            await database
+              .from("clients")
+              .select("id")
+              .eq("user_id", session.user.id)
+              .maybeSingle();
+
+          if (erroCliente) throw erroCliente;
+
           if (ativo) {
-            setCompanyRole(null);
+            setCompanyRole(cadastroCliente ? "client" : null);
             setTecnico(null);
           }
+
           return;
         }
 
@@ -297,7 +314,12 @@ export default function App() {
   }, [session?.user.id]);
 
   useEffect(() => {
-    if (!session || verificandoPerfil || companyRole === "technician") {
+    if (
+      !session ||
+      verificandoPerfil ||
+      companyRole === "technician" ||
+      companyRole === "client"
+    ) {
       return;
     }
 
@@ -325,7 +347,8 @@ export default function App() {
       verificandoAdmin ||
       verificandoPerfil ||
       !activeModule ||
-      companyRole === "technician"
+      companyRole === "technician" ||
+      companyRole === "client"
     ) {
       return;
     }
@@ -386,6 +409,8 @@ export default function App() {
     }
 
     setActiveModule(null);
+    setCompanyRole(null);
+    setTecnico(null);
   }
 
   function concluirDefinicaoSenha() {
@@ -417,7 +442,8 @@ export default function App() {
     (
       session !== null &&
       activeModule === null &&
-      companyRole !== "technician"
+      companyRole !== "technician" &&
+      companyRole !== "client"
     )
   ) {
     return (
@@ -433,6 +459,15 @@ export default function App() {
 
   if (!session) {
     return <Login />;
+  }
+
+  if (companyRole === "client") {
+    return (
+      <PainelCliente
+        session={session}
+        onSair={sair}
+      />
+    );
   }
 
   if (companyRole === "technician") {
