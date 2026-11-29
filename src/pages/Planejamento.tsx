@@ -28,7 +28,8 @@ type Cliente = {
 type Visita = {
   id: string;
   elevator_id: string;
-  scheduled_date: string;
+  scheduled_date: string | null;
+  scheduled_time: string | null;
   frequency: string;
   status: string;
   instructions: string | null;
@@ -66,6 +67,10 @@ export default function Planejamento() {
     useState<string[]>([]);
 
   const [dataVisita, setDataVisita] = useState("");
+  const [horarioVisita, setHorarioVisita] = useState("");
+  const [segundaData, setSegundaData] = useState("");
+  const [segundoHorario, setSegundoHorario] = useState("");
+
   const [frequencia, setFrequencia] = useState("Mensal");
   const [instrucoes, setInstrucoes] = useState("");
 
@@ -187,11 +192,14 @@ export default function Planejamento() {
       const { data, error } = await database
         .from("maintenance_plan_items")
         .select(
-          "id, elevator_id, scheduled_date, frequency, status, instructions"
+          "id, elevator_id, scheduled_date, scheduled_time, frequency, status, instructions"
         )
         .eq("company_id", companyId)
         .eq("plan_id", plano.id)
-        .order("scheduled_date");
+        .order("scheduled_date", {
+          ascending: true,
+          nullsFirst: false
+        });
 
       if (error) throw error;
 
@@ -237,9 +245,38 @@ export default function Planejamento() {
     const valor = new Date(`${data}T12:00:00`);
 
     return (
+      !Number.isNaN(valor.getTime()) &&
       valor.getMonth() + 1 === mes &&
       valor.getFullYear() === ano
     );
+  }
+
+  function existeConflito(
+    elevador: string,
+    data: string,
+    horario: string
+  ) {
+    if (!data) return false;
+
+    return visitas.some(visita => {
+      if (
+        visita.elevator_id !== elevador ||
+        visita.scheduled_date !== data ||
+        visita.status === "cancelled"
+      ) {
+        return false;
+      }
+
+      // Se os dois horários foram informados, horários diferentes
+      // podem representar visitas distintas no mesmo dia.
+      if (horario && visita.scheduled_time) {
+        return horario === visita.scheduled_time;
+      }
+
+      // Sem horário suficiente para distinguir as visitas,
+      // o sistema evita um possível agendamento duplicado.
+      return true;
+    });
   }
 
   async function obterOuCriarPlano(): Promise<string> {
@@ -286,6 +323,7 @@ export default function Planejamento() {
     event: React.FormEvent<HTMLFormElement>
   ) {
     event.preventDefault();
+
     setErro("");
     setMensagem("");
 
@@ -309,25 +347,50 @@ export default function Planejamento() {
       return;
     }
 
-    if (!dataVisita || !dataDentroDoMes(dataVisita)) {
-      setErro("A data precisa pertencer ao mês do planejamento.");
+    if (dataVisita && !dataDentroDoMes(dataVisita)) {
+      setErro("A primeira data precisa pertencer ao mês do planejamento.");
       return;
     }
 
-    const duplicados = selecionados.filter(id =>
-      visitas.some(
-        visita =>
-          visita.elevator_id === id &&
-          visita.scheduled_date === dataVisita &&
-          visita.status !== "cancelled"
-      )
-    );
-
-    if (duplicados.length) {
-      setErro(
-        "Já existe uma visita para um ou mais elevadores nessa data. Confira a lista antes de continuar."
-      );
+    if (segundaData && !dataDentroDoMes(segundaData)) {
+      setErro("A segunda data precisa pertencer ao mês do planejamento.");
       return;
+    }
+
+    if (
+      dataVisita &&
+      segundaData &&
+      dataVisita === segundaData &&
+      horarioVisita &&
+      segundoHorario &&
+      horarioVisita === segundoHorario
+    ) {
+      setErro("As duas visitas não podem ter a mesma data e horário.");
+      return;
+    }
+
+    const datas = [
+      { data: dataVisita, horario: horarioVisita },
+      { data: segundaData, horario: segundoHorario }
+    ].filter(item => item.data || item.horario);
+
+    if (datas.some(item => !item.data && item.horario)) {
+      setErro("Informe a data quando preencher um horário.");
+      return;
+    }
+
+    for (const elevador of selecionados) {
+      for (const item of datas) {
+        if (
+          item.data &&
+          existeConflito(elevador, item.data, item.horario)
+        ) {
+          setErro(
+            "Já existe uma visita nesse elevador para essa data e horário, ou não há horário suficiente para distinguir o agendamento."
+          );
+          return;
+        }
+      }
     }
 
     setSalvando(true);
@@ -335,16 +398,24 @@ export default function Planejamento() {
     try {
       const planId = await obterOuCriarPlano();
 
-      const registros = selecionados.map(id => ({
-        company_id: companyId,
-        plan_id: planId,
-        technician_id: tecnicoId,
-        elevator_id: id,
-        scheduled_date: dataVisita,
-        frequency: frequencia,
-        status: "scheduled",
-        instructions: instrucoes.trim() || null
-      }));
+      const programacoes =
+        datas.length > 0
+          ? datas
+          : [{ data: "", horario: "" }];
+
+      const registros = selecionados.flatMap(id =>
+        programacoes.map(item => ({
+          company_id: companyId,
+          plan_id: planId,
+          technician_id: tecnicoId,
+          elevator_id: id,
+          scheduled_date: item.data || null,
+          scheduled_time: item.horario || null,
+          frequency: frequencia,
+          status: "scheduled",
+          instructions: instrucoes.trim() || null
+        }))
+      );
 
       const { error } = await database
         .from("maintenance_plan_items")
@@ -353,13 +424,17 @@ export default function Planejamento() {
       if (error) throw error;
 
       setMensagem(
-        selecionados.length === 1
+        registros.length === 1
           ? "Visita adicionada ao planejamento."
-          : `${selecionados.length} visitas adicionadas ao planejamento.`
+          : `${registros.length} visitas adicionadas ao planejamento.`
       );
 
       setElevadorId("");
       setElevadoresSelecionados([]);
+      setDataVisita("");
+      setHorarioVisita("");
+      setSegundaData("");
+      setSegundoHorario("");
       setInstrucoes("");
 
       await carregarVisitas();
@@ -500,17 +575,18 @@ export default function Planejamento() {
           ) : (
             <>
               <p>
-                Selecione os elevadores que receberão uma visita
-                na data escolhida.
+                Selecione os elevadores que receberão as visitas.
               </p>
 
-              <div style={{
-                display: "grid",
-                gap: 10,
-                maxHeight: 280,
-                overflowY: "auto",
-                padding: 8
-              }}>
+              <div
+                style={{
+                  display: "grid",
+                  gap: 10,
+                  maxHeight: 280,
+                  overflowY: "auto",
+                  padding: 8
+                }}
+              >
                 {elevadores.map(elevador => (
                   <label
                     key={elevador.id}
@@ -525,7 +601,6 @@ export default function Planejamento() {
                       checked={elevadoresSelecionados.includes(elevador.id)}
                       onChange={() => alternarElevador(elevador.id)}
                     />
-
                     <span>
                       <strong>{elevador.identification}</strong>
                       <small style={{ display: "block" }}>
@@ -542,12 +617,36 @@ export default function Planejamento() {
             </>
           )}
 
-          <label>Data da visita</label>
+          <h4>Primeira visita</h4>
+
+          <label>Data (opcional)</label>
           <input
             type="date"
             value={dataVisita}
             onChange={event => setDataVisita(event.target.value)}
-            required
+          />
+
+          <label>Horário (opcional)</label>
+          <input
+            type="time"
+            value={horarioVisita}
+            onChange={event => setHorarioVisita(event.target.value)}
+          />
+
+          <h4>Segunda visita (opcional)</h4>
+
+          <label>Data</label>
+          <input
+            type="date"
+            value={segundaData}
+            onChange={event => setSegundaData(event.target.value)}
+          />
+
+          <label>Horário</label>
+          <input
+            type="time"
+            value={segundoHorario}
+            onChange={event => setSegundoHorario(event.target.value)}
           />
 
           <label>Frequência</label>
@@ -623,12 +722,20 @@ export default function Planejamento() {
                   )}
                 </p>
 
-                <p>Data: {new Date(
-                  `${visita.scheduled_date}T12:00:00`
-                ).toLocaleDateString("pt-BR")}</p>
+                <p>
+                  Data:{" "}
+                  {visita.scheduled_date
+                    ? new Date(
+                        `${visita.scheduled_date}T12:00:00`
+                      ).toLocaleDateString("pt-BR")
+                    : "A definir"}
+                </p>
+
+                <p>
+                  Horário: {visita.scheduled_time || "A definir"}
+                </p>
 
                 <p>Frequência: {visita.frequency}</p>
-
                 <p>Status: {visita.status}</p>
 
                 {visita.instructions && (
