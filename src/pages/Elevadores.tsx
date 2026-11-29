@@ -888,6 +888,8 @@ export default function Elevadores() {
                   >
                     <option value="Falha intermitente">Falha intermitente</option>
                     <option value="Parada do elevador">Parada do elevador</option>
+                    <option value="Falta de energia">Falta de energia</option>
+                    <option value="Passageiro preso">Passageiro preso</option>
                     <option value="Problema na porta">Problema na porta</option>
                     <option value="Ruído ou vibração">Ruído ou vibração</option>
                     <option value="Problema de nivelamento">Problema de nivelamento</option>
