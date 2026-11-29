@@ -5,6 +5,7 @@ import type { Session } from "@supabase/supabase-js";
 import Login from "./pages/Login";
 import Clientes from "./pages/Clientes";
 import Tecnicos from "./pages/Tecnicos";
+import Admin from "./pages/Admin";
 import { database, testarConexao } from "./lib/database";
 
 import {
@@ -15,7 +16,8 @@ import {
   Building2,
   ClipboardList,
   ArrowRight,
-  Wrench
+  Wrench,
+  ShieldCheck
 } from "lucide-react";
 
 const modules = [
@@ -61,6 +63,8 @@ export default function App() {
   const [activeModule, setActiveModule] = useState("dashboard");
   const [session, setSession] = useState<Session | null>(null);
   const [verificando, setVerificando] = useState(true);
+  const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
+  const [verificandoAdmin, setVerificandoAdmin] = useState(true);
 
   const [testando, setTestando] = useState(false);
   const [resultado, setResultado] = useState<{
@@ -76,31 +80,84 @@ export default function App() {
 
     let ativo = true;
 
-    const { data: { subscription } } =
-      database.auth.onAuthStateChange((_event, novaSessao) => {
-        if (ativo) {
-          setSession(novaSessao);
-          setVerificando(false);
-        }
-      });
-
-    database.auth.getSession().then(({ data }) => {
+    const {
+      data: { subscription }
+    } = database.auth.onAuthStateChange((_event, novaSessao) => {
       if (ativo) {
-        setSession(data.session);
-        setVerificando(false);
-      }
-    }).catch(() => {
-      if (ativo) {
-        setSession(null);
+        setSession(novaSessao);
         setVerificando(false);
       }
     });
+
+    database.auth.getSession()
+      .then(({ data }) => {
+        if (ativo) {
+          setSession(data.session);
+          setVerificando(false);
+        }
+      })
+      .catch(() => {
+        if (ativo) {
+          setSession(null);
+          setVerificando(false);
+        }
+      });
 
     return () => {
       ativo = false;
       subscription.unsubscribe();
     };
   }, []);
+
+  useEffect(() => {
+    let ativo = true;
+
+    async function verificarAdministrador() {
+      if (!database || !session) {
+        setIsPlatformAdmin(false);
+        setVerificandoAdmin(false);
+        return;
+      }
+
+      setVerificandoAdmin(true);
+
+      try {
+        const { data, error } = await database
+          .from("platform_admins")
+          .select("user_id")
+          .eq("user_id", session.user.id)
+          .maybeSingle();
+
+        if (error) {
+          throw error;
+        }
+
+        if (ativo) {
+          setIsPlatformAdmin(Boolean(data));
+        }
+      } catch {
+        if (ativo) {
+          setIsPlatformAdmin(false);
+        }
+      } finally {
+        if (ativo) {
+          setVerificandoAdmin(false);
+        }
+      }
+    }
+
+    verificarAdministrador();
+
+    return () => {
+      ativo = false;
+    };
+  }, [session?.user.id]);
+
+  useEffect(() => {
+    if (!isPlatformAdmin && activeModule === "admin") {
+      setActiveModule("dashboard");
+    }
+  }, [isPlatformAdmin, activeModule]);
 
   async function verificarSupabase() {
     setTestando(true);
@@ -129,7 +186,7 @@ export default function App() {
     }
   }
 
-  if (verificando) {
+  if (verificando || verificandoAdmin) {
     return (
       <main className="app">
         <div className="module-page">
@@ -145,7 +202,19 @@ export default function App() {
     return <Login />;
   }
 
-  const selected = modules.find(
+  const visibleModules = isPlatformAdmin
+    ? [
+        ...modules,
+        {
+          id: "admin",
+          name: "NIVORA ADMIN",
+          description: "Administração geral da plataforma e cadastro de empresas.",
+          icon: ShieldCheck
+        }
+      ]
+    : modules;
+
+  const selected = visibleModules.find(
     module => module.id === activeModule
   );
 
@@ -167,7 +236,7 @@ export default function App() {
 
         <div className="menu-title">MÓDULOS</div>
 
-        {modules.map(module => {
+        {visibleModules.map(module => {
           const Icon = module.icon;
 
           return (
@@ -207,7 +276,9 @@ export default function App() {
           </div>
         </header>
 
-        {activeModule === "connect" ? (
+        {activeModule === "admin" && isPlatformAdmin ? (
+          <Admin />
+        ) : activeModule === "connect" ? (
           <Clientes />
         ) : activeModule === "tech" ? (
           <Tecnicos />
@@ -277,7 +348,7 @@ export default function App() {
             <h3 className="section-title">Seus módulos</h3>
 
             <div className="module-grid">
-              {modules.map(module => {
+              {visibleModules.map(module => {
                 const Icon = module.icon;
 
                 return (
@@ -314,4 +385,4 @@ export default function App() {
       </section>
     </main>
   );
-}
+      }
