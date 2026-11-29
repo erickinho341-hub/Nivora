@@ -1,5 +1,6 @@
 
 import { useCallback, useEffect, useState } from "react";
+import type { CSSProperties } from "react";
 import type { Session } from "@supabase/supabase-js";
 import {
   Bell,
@@ -12,7 +13,7 @@ import {
   ClipboardList
 } from "lucide-react";
 import { database } from "../lib/database";
-import EvidenciasManutencao from "../components/EvidenciasManutencao";
+import EvidenciasManutencao from "./EvidenciasManutencao";
 
 type TechnicianAvailability = "available" | "unavailable" | "busy";
 
@@ -300,12 +301,16 @@ export default function PainelTecnico({
         setResultadosChecklist([]);
       }
 
-      const { data: itensChecklist, error: erroChecklist } =
-        await db
-          .from("maintenance_checklist_items")
-          .select("id, category, description, frequency, display_order")
-          .eq("active", true)
-          .order("display_order", { ascending: true });
+      const {
+        data: itensChecklist,
+        error: erroChecklist
+      } = await db
+        .from("maintenance_checklist_items")
+        .select(
+          "id, category, description, frequency, display_order"
+        )
+        .eq("active", true)
+        .order("display_order", { ascending: true });
 
       if (erroChecklist) {
         console.warn(
@@ -614,12 +619,10 @@ export default function PainelTecnico({
           </div>
         )}
 
-        <div style={cabecalhoSecao}>
-          <h3 className="section-title">
-            <Bell size={19} />
-            Minhas notificações ({notificacoes.length})
-          </h3>
-        </div>
+        <h3 className="section-title">
+          <Bell size={19} />
+          Minhas notificações ({notificacoes.length})
+        </h3>
 
         <div className="card">
           {carregando ? (
@@ -809,7 +812,11 @@ export default function PainelTecnico({
         </h3>
 
         <div className="card">
-          <p style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <p style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 8
+          }}>
             <CircleCheck
               size={18}
               color={presenca?.is_online ? "#16a34a" : "#808080"}
@@ -885,13 +892,7 @@ export default function PainelTecnico({
   );
 }
 
-const cabecalhoSecao: React.CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "space-between"
-};
-
-const listaCartoes: React.CSSProperties = {
+const listaCartoes: CSSProperties = {
   display: "flex",
   flexDirection: "column",
   gap: 12,
@@ -900,14 +901,14 @@ const listaCartoes: React.CSSProperties = {
   padding: 2
 };
 
-const cartaoManutencao: React.CSSProperties = {
+const cartaoManutencao: CSSProperties = {
   border: "1px solid #e2e8f0",
   borderRadius: 12,
   background: "#ffffff",
   overflow: "hidden"
 };
 
-const resumoCartao: React.CSSProperties = {
+const resumoCartao: CSSProperties = {
   display: "flex",
   alignItems: "center",
   justifyContent: "space-between",
@@ -917,19 +918,19 @@ const resumoCartao: React.CSSProperties = {
   listStyle: "none"
 };
 
-const nomeElevador: React.CSSProperties = {
+const nomeElevador: CSSProperties = {
   display: "block",
   fontSize: 15,
   overflowWrap: "anywhere"
 };
 
-const textoCartao: React.CSSProperties = {
+const textoCartao: CSSProperties = {
   margin: "6px 0",
   color: "#64748b",
   fontSize: 13
 };
 
-const etiquetaStatus: React.CSSProperties = {
+const etiquetaStatus: CSSProperties = {
   display: "inline-block",
   padding: "5px 9px",
   borderRadius: 20,
@@ -937,7 +938,7 @@ const etiquetaStatus: React.CSSProperties = {
   fontWeight: 700
 };
 
-const etiquetaUrgencia: React.CSSProperties = {
+const etiquetaUrgencia: CSSProperties = {
   display: "inline-block",
   padding: "5px 9px",
   borderRadius: 20,
@@ -947,25 +948,25 @@ const etiquetaUrgencia: React.CSSProperties = {
   fontWeight: 700
 };
 
-const indicadorExpandir: React.CSSProperties = {
+const indicadorExpandir: CSSProperties = {
   flexShrink: 0,
   color: "#2563eb",
   fontSize: 12,
   fontWeight: 600
 };
 
-const conteudoCartao: React.CSSProperties = {
+const conteudoCartao: CSSProperties = {
   borderTop: "1px solid #e2e8f0",
   padding: 14
 };
 
-const gradeInformacoes: React.CSSProperties = {
+const gradeInformacoes: CSSProperties = {
   display: "grid",
   gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))",
   gap: 12
 };
 
-const blocoOrientacoes: React.CSSProperties = {
+const blocoOrientacoes: CSSProperties = {
   marginTop: 14,
   padding: 12,
   borderRadius: 9,
@@ -973,14 +974,14 @@ const blocoOrientacoes: React.CSSProperties = {
   overflowWrap: "anywhere"
 };
 
-const tituloDetalhe: React.CSSProperties = {
+const tituloDetalhe: CSSProperties = {
   display: "flex",
   alignItems: "center",
   gap: 8,
   marginBottom: 10
 };
 
-const linhaChecklist: React.CSSProperties = {
+const linhaChecklist: CSSProperties = {
   display: "grid",
   gridTemplateColumns: "minmax(0, 1fr) auto",
   gap: 8,
@@ -989,7 +990,7 @@ const linhaChecklist: React.CSSProperties = {
   fontSize: 13
 };
 
-const etiquetaChecklist: React.CSSProperties = {
+const etiquetaChecklist: CSSProperties = {
   alignSelf: "start",
   padding: "4px 7px",
   borderRadius: 7,
@@ -998,7 +999,7 @@ const etiquetaChecklist: React.CSSProperties = {
   whiteSpace: "nowrap"
 };
 
-const estiloSecundario: React.CSSProperties = {
+const estiloSecundario: CSSProperties = {
   display: "block",
   marginTop: 5,
   color: "#64748b",
@@ -1006,7 +1007,7 @@ const estiloSecundario: React.CSSProperties = {
   overflowWrap: "anywhere"
 };
 
-const blocoNotificacao: React.CSSProperties = {
+const blocoNotificacao: CSSProperties = {
   borderTop: "1px solid #e2e8f0",
   padding: "12px 0"
 };
