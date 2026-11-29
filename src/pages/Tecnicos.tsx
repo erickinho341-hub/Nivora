@@ -8,7 +8,8 @@ import type {
 
 import {
   getCollection,
-  getTechnicianPresence
+  getTechnicianPresence,
+  saveCollection
 } from "../lib/storage";
 
 import { database } from "../lib/database";
@@ -82,8 +83,6 @@ function uuidValido(valor: string) {
 
 export default function Tecnicos() {
   const [empresaId, setEmpresaId] = useState("");
-  const [usuarioId, setUsuarioId] = useState("");
-
   const [tecnicos, setTecnicos] = useState<Technician[]>([]);
   const [presencas, setPresencas] = useState<TechnicianPresence[]>([]);
   const [ordens, setOrdens] = useState<MaintenanceOrder[]>([]);
@@ -101,16 +100,16 @@ export default function Tecnicos() {
   const [mensagem, setMensagem] = useState("");
 
   useEffect(() => {
+    void carregarDados();
+  }, []);
+
+  useEffect(() => {
     return () => {
       if (fotoPreview) {
         URL.revokeObjectURL(fotoPreview);
       }
     };
   }, [fotoPreview]);
-
-  useEffect(() => {
-    carregarDados();
-  }, []);
 
   function atualizarCampo(campo: string, valor: string | boolean) {
     setForm(atual => ({
@@ -120,7 +119,9 @@ export default function Tecnicos() {
   }
 
   async function carregarDados() {
-    if (!database) {
+    const db = database;
+
+    if (!db) {
       setErro("Supabase não configurado.");
       setCarregando(false);
       return;
@@ -133,15 +134,13 @@ export default function Tecnicos() {
       const {
         data: { user },
         error: erroUsuario
-      } = await database.auth.getUser();
+      } = await db.auth.getUser();
 
       if (erroUsuario || !user) {
         throw new Error("Usuário não autenticado.");
       }
 
-      setUsuarioId(user.id);
-
-      const { data: membro, error: erroMembro } = await database
+      const { data: membro, error: erroMembro } = await db
         .from("company_members")
         .select("company_id")
         .eq("user_id", user.id)
@@ -159,7 +158,7 @@ export default function Tecnicos() {
 
       await migrarTecnicosAntigos(idEmpresa);
 
-      const { data, error } = await database
+      const { data, error } = await db
         .from("technicians")
         .select("*")
         .eq("company_id", idEmpresa)
@@ -188,7 +187,8 @@ export default function Tecnicos() {
   }
 
   async function migrarTecnicosAntigos(idEmpresa: string) {
-    if (!database) return;
+    const db = database;
+    if (!db) return;
 
     const antigos = getCollection<Technician>(
       COLECAO,
@@ -196,6 +196,8 @@ export default function Tecnicos() {
     );
 
     if (antigos.length === 0) return;
+
+    const atualizados: Technician[] = [];
 
     for (const antigo of antigos) {
       const id = uuidValido(antigo.id)
@@ -217,21 +219,33 @@ export default function Tecnicos() {
         service_region: antigo.serviceRegion || null,
         certifications: antigo.certifications || [],
         status: antigo.status || "active",
-        photo_path: null
+        photo_path: antigo.photoPath || null
       };
 
-      const { error } = await database
+      const { error } = await db
         .from("technicians")
         .insert(dados);
 
       if (error && error.code !== "23505") {
         throw error;
       }
+
+      atualizados.push({
+        ...antigo,
+        id
+      });
     }
+
+    saveCollection(
+      COLECAO,
+      EMPRESA_ANTIGA,
+      atualizados
+    );
   }
 
   async function carregarFotos(lista: Technician[]) {
-    if (!database) return;
+    const db = database;
+    if (!db) return;
 
     const resultados: Record<string, string> = {};
 
@@ -239,7 +253,7 @@ export default function Tecnicos() {
       lista.map(async tecnico => {
         if (!tecnico.photoPath) return;
 
-        const { data, error } = await database.storage
+        const { data, error } = await db.storage
           .from(BUCKET)
           .createSignedUrl(tecnico.photoPath, 3600);
 
@@ -265,10 +279,6 @@ export default function Tecnicos() {
       return;
     }
 
-    if (fotoPreview) {
-      URL.revokeObjectURL(fotoPreview);
-    }
-
     setFotoArquivo(arquivo);
     setFotoPreview(URL.createObjectURL(arquivo));
     setErro("");
@@ -278,11 +288,6 @@ export default function Tecnicos() {
     setForm(formularioInicial);
     setEditandoId(null);
     setFotoArquivo(null);
-
-    if (fotoPreview) {
-      URL.revokeObjectURL(fotoPreview);
-    }
-
     setFotoPreview("");
   }
 
@@ -290,14 +295,19 @@ export default function Tecnicos() {
     tecnicoId: string,
     arquivo: File
   ): Promise<string> {
-    if (!database || !empresaId) {
+    const db = database;
+
+    if (!db || !empresaId) {
       throw new Error("Banco de dados indisponível.");
     }
 
-    const extensao = arquivo.name.split(".").pop()?.toLowerCase() || "jpg";
-    const caminho = `${empresaId}/${tecnicoId}/${crypto.randomUUID()}.${extensao}`;
+    const extensao =
+      arquivo.name.split(".").pop()?.toLowerCase() || "jpg";
 
-    const { error } = await database.storage
+    const caminho =
+      `${empresaId}/${tecnicoId}/${crypto.randomUUID()}.${extensao}`;
+
+    const { error } = await db.storage
       .from(BUCKET)
       .upload(caminho, arquivo, {
         contentType: arquivo.type,
@@ -310,21 +320,20 @@ export default function Tecnicos() {
   }
 
   async function salvarTecnico() {
-    if (!database || !empresaId) return;
+    const db = database;
+
+    if (!db || !empresaId) return;
 
     if (!form.nome.trim()) {
       setErro("Informe o nome do técnico.");
       return;
     }
 
-    if (fotoArquivo && !fotoPreview) {
-      setErro("Confira a foto selecionada.");
-      return;
-    }
-
     setSalvando(true);
     setErro("");
     setMensagem("");
+
+    let caminhoFoto: string | null = null;
 
     try {
       const id = editandoId || crypto.randomUUID();
@@ -351,8 +360,6 @@ export default function Tecnicos() {
         status: form.status || "active"
       };
 
-      let caminhoFoto: string | null | undefined;
-
       if (fotoArquivo) {
         caminhoFoto = await enviarFoto(id, fotoArquivo);
       }
@@ -362,28 +369,32 @@ export default function Tecnicos() {
         ...(caminhoFoto ? { photo_path: caminhoFoto } : {})
       };
 
-      const { error } = await database
+      const { error } = await db
         .from("technicians")
         .upsert(dadosComFoto, { onConflict: "id" });
 
       if (error) {
         if (caminhoFoto) {
-          await database.storage.from(BUCKET).remove([caminhoFoto]);
+          await db.storage.from(BUCKET).remove([caminhoFoto]);
         }
+
         throw error;
       }
 
       if (caminhoFoto && editandoId) {
-        const antigo = tecnicos.find(item => item.id === editandoId);
+        const antigo = tecnicos.find(
+          item => item.id === editandoId
+        );
 
         if (antigo?.photoPath) {
-          await database.storage.from(BUCKET).remove([
-            antigo.photoPath
-          ]);
+          await db.storage
+            .from(BUCKET)
+            .remove([antigo.photoPath]);
         }
       }
 
       limparFormulario();
+
       setMensagem(
         editandoId
           ? "Cadastro atualizado com sucesso."
@@ -403,12 +414,14 @@ export default function Tecnicos() {
   }
 
   async function removerFoto(tecnico: Technician) {
-    if (!database || !tecnico.photoPath) return;
+    const db = database;
+
+    if (!db || !tecnico.photoPath) return;
 
     if (!confirm("Deseja remover a foto deste técnico?")) return;
 
     try {
-      const { error } = await database
+      const { error } = await db
         .from("technicians")
         .update({ photo_path: null })
         .eq("id", tecnico.id)
@@ -416,7 +429,7 @@ export default function Tecnicos() {
 
       if (error) throw error;
 
-      await database.storage
+      await db.storage
         .from(BUCKET)
         .remove([tecnico.photoPath]);
 
@@ -449,11 +462,6 @@ export default function Tecnicos() {
     });
 
     setFotoArquivo(null);
-
-    if (fotoPreview) {
-      URL.revokeObjectURL(fotoPreview);
-    }
-
     setFotoPreview("");
 
     window.scrollTo({
@@ -463,14 +471,15 @@ export default function Tecnicos() {
   }
 
   async function excluirTecnico(tecnico: Technician) {
-    if (!database) return;
+    const db = database;
+    if (!db) return;
 
     if (!confirm(`Deseja excluir o cadastro de ${tecnico.name}?`)) {
       return;
     }
 
     try {
-      const { error } = await database
+      const { error } = await db
         .from("technicians")
         .delete()
         .eq("id", tecnico.id)
@@ -479,7 +488,7 @@ export default function Tecnicos() {
       if (error) throw error;
 
       if (tecnico.photoPath) {
-        await database.storage
+        await db.storage
           .from(BUCKET)
           .remove([tecnico.photoPath]);
       }
@@ -638,8 +647,14 @@ export default function Tecnicos() {
             </p>
 
             <p>Código: {tecnico.code || "Não informado"}</p>
-            <p>Última atividade: {presenca?.lastSeenAt || "Sem registro"}</p>
-            <p>Atendimentos em andamento: {contarAtendimentos(tecnico.id)}</p>
+            <p>
+              Última atividade:{" "}
+              {presenca?.lastSeenAt || "Sem registro"}
+            </p>
+            <p>
+              Atendimentos em andamento:{" "}
+              {contarAtendimentos(tecnico.id)}
+            </p>
             <p>Região: {tecnico.serviceRegion || "Não informada"}</p>
             <p>
               Especialidades:{" "}
@@ -695,24 +710,30 @@ export default function Tecnicos() {
               type="file"
               accept="image/jpeg,image/png,image/webp"
               style={{ display: "none" }}
-              onChange={event => selecionarFoto(event.target.files?.[0])}
+              onChange={event =>
+                selecionarFoto(event.target.files?.[0])
+              }
             />
           </label>
         </div>
 
         <small>JPG, PNG ou WEBP. Máximo de 3 MB.</small>
 
-        {editandoId && tecnicos.find(item => item.id === editandoId)?.photoPath && (
-          <button
-            type="button"
-            onClick={() => {
-              const tecnico = tecnicos.find(item => item.id === editandoId);
-              if (tecnico) void removerFoto(tecnico);
-            }}
-          >
-            Remover foto atual
-          </button>
-        )}
+        {editandoId &&
+          tecnicos.find(item => item.id === editandoId)?.photoPath && (
+            <button
+              type="button"
+              onClick={() => {
+                const tecnico = tecnicos.find(
+                  item => item.id === editandoId
+                );
+
+                if (tecnico) void removerFoto(tecnico);
+              }}
+            >
+              Remover foto atual
+            </button>
+          )}
 
         <label>Nome completo</label>
         <input
@@ -767,14 +788,18 @@ export default function Tecnicos() {
         <label>Especialidades</label>
         <input
           value={form.especialidades}
-          onChange={e => atualizarCampo("especialidades", e.target.value)}
+          onChange={e =>
+            atualizarCampo("especialidades", e.target.value)
+          }
           placeholder="Elétrica, mecânica, manutenção"
         />
 
         <label>Certificações e treinamentos</label>
         <input
           value={form.certificacoes}
-          onChange={e => atualizarCampo("certificacoes", e.target.value)}
+          onChange={e =>
+            atualizarCampo("certificacoes", e.target.value)
+          }
           placeholder="Separe os itens por vírgula"
         />
 
@@ -848,7 +873,10 @@ export default function Tecnicos() {
           <p>Código: {tecnico.code || "Não informado"}</p>
           <p>Telefone: {tecnico.phone || "Não informado"}</p>
           <p>E-mail: {tecnico.email || "Não informado"}</p>
-          <p>Registro: {tecnico.professionalRegistration || "Não informado"}</p>
+          <p>
+            Registro:{" "}
+            {tecnico.professionalRegistration || "Não informado"}
+          </p>
           <p>Admissão: {tecnico.admissionDate || "Não informada"}</p>
           <p>Região: {tecnico.serviceRegion || "Não informada"}</p>
 
@@ -892,7 +920,7 @@ export default function Tecnicos() {
         </div>
       ))}
 
-      <button onClick={carregarDados}>
+      <button onClick={() => void carregarDados()}>
         <RefreshCw size={16} />
         Atualizar equipe
       </button>
