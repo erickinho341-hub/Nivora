@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="pt-BR">
   <head>
@@ -8,8 +9,14 @@
   </head>
   <body>
     <div id="root">
-  <h1>TESTE HTML — NIVORA</h1>
+      <h1>TESTE HTML — NIVORA</h1>
     </div>
+
+    <script>
+      document.getElementById("root").innerHTML +=
+        "<p>JAVASCRIPT FUNCIONANDO</p>";
+    </script>
+
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
