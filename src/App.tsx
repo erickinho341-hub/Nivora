@@ -1,5 +1,8 @@
+
 import { useState } from "react";
 import Clientes from "./pages/Clientes";
+import Tecnicos from "./pages/Tecnicos";
+
 import {
   Database,
   Users,
@@ -7,7 +10,8 @@ import {
   MapPinned,
   Building2,
   ClipboardList,
-  ArrowRight
+  ArrowRight,
+  Wrench
 } from "lucide-react";
 
 const modules = [
@@ -24,12 +28,17 @@ const modules = [
     icon: Users
   },
   {
+    id: "tech",
+    name: "NIVORA TECH",
+    description: "Cadastro, gestão e acompanhamento dos técnicos.",
+    icon: Wrench
+  },
+  {
     id: "alert",
     name: "NIVORA ALERT",
     description: "Monitoramento e avisos de possível parada.",
     icon: BellRing
   },
-  
   {
     id: "dispatch",
     name: "NIVORA DISPATCH",
@@ -104,9 +113,12 @@ export default function App() {
             </div>
           </div>
         </header>
-{activeModule === "connect" ? (
-  <Clientes />
-) : activeModule === "dashboard" ? (
+
+        {activeModule === "connect" ? (
+          <Clientes />
+        ) : activeModule === "tech" ? (
+          <Tecnicos />
+        ) : activeModule === "dashboard" ? (
           <>
             <div className="welcome">
               <span>SEJA BEM-VINDO AO NIVORA</span>
