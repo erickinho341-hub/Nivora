@@ -166,9 +166,9 @@ export default function PainelTecnico({
       if (ids.length > 0) {
         const { data, error } = await db
           .from("elevators")
-          .select("id, name")
+          .select("uuid, identification")
           .eq("company_id", tecnico.company_id)
-          .in("id", ids);
+          .in("uuid", ids);
 
         if (error) {
           throw new Error(
@@ -178,8 +178,8 @@ export default function PainelTecnico({
 
         const mapa: Record<string, string> = {};
 
-        (data || []).forEach((item: Registro) => {
-          mapa[item.id] = item.name || "Elevador";
+        (data || []).forEach((item: any) => {
+          mapa[item.uuid] = item.identification || "Elevador";
         });
 
         setElevadores(mapa);
@@ -188,7 +188,6 @@ export default function PainelTecnico({
       }
     } catch (error) {
       console.error("NIVORA TECH - erro ao carregar painel:", error);
-
       setErro(mensagemErro(error));
     } finally {
       setCarregando(false);
