@@ -249,7 +249,7 @@ export default function Clientes() {
       }
 
       const { data, error } = await database.functions.invoke(
-        "nivora-criar-acesso-cliente",
+        "super-endpoint",
         {
           body: {
             client_id: cliente.id
