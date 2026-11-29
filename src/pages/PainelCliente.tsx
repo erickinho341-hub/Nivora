@@ -1,8 +1,8 @@
 
-
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { CSSProperties } from "react";
 import type { Session } from "@supabase/supabase-js";
+
 import {
   Building2,
   Bell,
@@ -11,10 +11,15 @@ import {
   Wrench,
   Clock,
   CircleCheck,
-  Send,
   AlertCircle,
-  LogOut
+  LogOut,
+  CalendarDays,
+  ClipboardList,
+  History,
+  ChevronRight,
+  MapPin
 } from "lucide-react";
+
 import { database } from "../lib/database";
 
 type Cliente = {
@@ -47,8 +52,8 @@ function statusTexto(status: string) {
     under_review: "Em análise",
     approved: "Aprovado",
     returned: "Devolvido para correção",
-    cancelled: "Cancelado",
-    scheduled: "Programado"
+    scheduled: "Programado",
+    completed: "Concluído"
   };
 
   return mapa[status] || status || "Não informado";
@@ -65,6 +70,16 @@ function urgenciaTexto(valor: string) {
   return mapa[valor] || valor || "Não informada";
 }
 
+function dataCurta(valor: string | null) {
+  if (!valor) return "Data não informada";
+
+  const data = new Date(valor);
+
+  return Number.isNaN(data.getTime())
+    ? valor
+    : data.toLocaleDateString("pt-BR");
+}
+
 export default function PainelCliente({
   session,
   onSair
@@ -75,16 +90,9 @@ export default function PainelCliente({
   const [cliente, setCliente] = useState<Cliente | null>(null);
   const [elevadores, setElevadores] = useState<Registro[]>([]);
   const [ordens, setOrdens] = useState<Registro[]>([]);
-  const [solicitacoes, setSolicitacoes] = useState<Registro[]>([]);
-  const [notificacoes, setNotificacoes] = useState<Registro[]>([]);
-
-  const [motivos, setMotivos] = useState<Record<string, string>>({});
-  const [formularioAberto, setFormularioAberto] = useState<string | null>(null);
 
   const [carregando, setCarregando] = useState(true);
-  const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
-  const [mensagem, setMensagem] = useState("");
 
   const carregarDados = useCallback(async () => {
     const db = database;
@@ -111,64 +119,32 @@ export default function PainelCliente({
         setCliente(null);
         setElevadores([]);
         setOrdens([]);
-        setSolicitacoes([]);
-        setNotificacoes([]);
         return;
       }
 
       setCliente(cadastro as Cliente);
 
-      const [
-        elevadoresResult,
-        ordensResult,
-        notificacoesResult
-      ] = await Promise.all([
-        db.from("elevators")
+      const [elevadoresResult, ordensResult] = await Promise.all([
+        db
+          .from("elevators")
           .select("*")
           .eq("client_id", cadastro.id)
           .eq("company_id", cadastro.company_id)
           .order("created_at", { ascending: false }),
 
-        db.from("maintenance_orders")
+        db
+          .from("maintenance_orders")
           .select("*")
           .eq("client_id", cadastro.id)
           .eq("company_id", cadastro.company_id)
-          .in("type", ["corrective", "passenger_trapped"])
-          .order("created_at", { ascending: false }),
-
-        db.from("maintenance_cancellation_notifications")
-          .select("*")
-          .eq("recipient_user_id", session.user.id)
           .order("created_at", { ascending: false })
       ]);
 
       if (elevadoresResult.error) throw elevadoresResult.error;
       if (ordensResult.error) throw ordensResult.error;
-      if (notificacoesResult.error) throw notificacoesResult.error;
-
-      const ordensCarregadas = ordensResult.data || [];
 
       setElevadores(elevadoresResult.data || []);
-      setOrdens(ordensCarregadas);
-      setNotificacoes(notificacoesResult.data || []);
-
-      const idsOrdens = ordensCarregadas.map(
-        (item: Registro) => item.id
-      );
-
-      if (idsOrdens.length > 0) {
-        const { data, error } = await db
-          .from("maintenance_cancellation_requests")
-          .select("*")
-          .in("maintenance_order_id", idsOrdens)
-          .order("created_at", { ascending: false });
-
-        if (error) throw error;
-
-        setSolicitacoes(data || []);
-      } else {
-        setSolicitacoes([]);
-      }
+      setOrdens(ordensResult.data || []);
     } catch (error) {
       console.error("NIVORA CLIENT:", error);
 
@@ -186,86 +162,54 @@ export default function PainelCliente({
     void carregarDados();
   }, [carregarDados]);
 
-  async function solicitarCancelamento(orderId: string) {
-    const db = database;
-    if (!db) return;
+  const chamados = useMemo(
+    () =>
+      ordens.filter(item =>
+        ["corrective", "passenger_trapped"].includes(item.type)
+      ),
+    [ordens]
+  );
 
-    const motivo = (motivos[orderId] || "").trim();
+  const preventivas = useMemo(
+    () => ordens.filter(item => item.type === "preventive"),
+    [ordens]
+  );
 
-    if (!motivo) {
-      setErro("Informe o motivo do cancelamento.");
-      return;
-    }
+  const proximasManutencoes = useMemo(() => {
+    const agora = new Date();
 
-    setSalvando(true);
-    setErro("");
-    setMensagem("");
+    return preventivas
+      .filter(item => {
+        if (!item.scheduled_at) return false;
 
-    try {
-      const { error } = await db.rpc(
-        "nivora_solicitar_cancelamento_cliente",
-        {
-          p_order_id: orderId,
-          p_motivo: motivo
-        }
+        return (
+          new Date(item.scheduled_at).getTime() >= agora.getTime() &&
+          !item.departure_at &&
+          item.status !== "cancelled"
+        );
+      })
+      .sort(
+        (a, b) =>
+          new Date(a.scheduled_at).getTime() -
+          new Date(b.scheduled_at).getTime()
       );
+  }, [preventivas]);
 
-      if (error) throw error;
+  const historicoManutencoes = useMemo(
+    () =>
+      preventivas.filter(
+        item =>
+          Boolean(item.departure_at) ||
+          item.status === "completed"
+      ),
+    [preventivas]
+  );
 
-      setMotivos(lista => ({
-        ...lista,
-        [orderId]: ""
-      }));
-
-      setFormularioAberto(null);
-      setMensagem(
-        "Solicitação enviada. Aguarde a análise da empresa."
-      );
-
-      await carregarDados();
-    } catch (error) {
-      setErro(
-        error instanceof Error
-          ? error.message
-          : "Não foi possível enviar a solicitação."
-      );
-    } finally {
-      setSalvando(false);
-    }
-  }
-
-  async function marcarNotificacaoLida(id: string) {
-    const db = database;
-    if (!db) return;
-
-    try {
-      const { error } = await db
-        .from("maintenance_cancellation_notifications")
-        .update({ read_at: new Date().toISOString() })
-        .eq("id", id)
-        .eq("recipient_user_id", session.user.id);
-
-      if (error) throw error;
-
-      setNotificacoes(lista =>
-        lista.map(item =>
-          item.id === id
-            ? { ...item, read_at: new Date().toISOString() }
-            : item
-        )
-      );
-    } catch (error) {
-      setErro(
-        error instanceof Error
-          ? error.message
-          : "Não foi possível atualizar a notificação."
-      );
-    }
-  }
-
-  async function sair() {
-    await onSair();
-  }
+  const chamadosAbertos = chamados.filter(item =>
+    ["pending", "in_progress", "submitted", "under_review"].includes(
+      item.status
+    )
+  ).length;
 
   function nomeElevador(id: string) {
     const item = elevadores.find(elevador => elevador.id === id);
@@ -273,21 +217,23 @@ export default function PainelCliente({
     return item?.identification || "Elevador não identificado";
   }
 
-  function solicitacaoDaOrdem(orderId: string) {
-    return solicitacoes.find(
-      item =>
-        item.maintenance_order_id === orderId &&
-        item.status === "pending"
-    );
+  async function sair() {
+    await onSair();
   }
 
-  const notificacoesNaoLidas = notificacoes.filter(
-    item => !item.read_at
-  ).length;
+  function irPara(id: string) {
+    document.getElementById(id)?.scrollIntoView({
+      behavior: "smooth",
+      block: "start"
+    });
+  }
 
   return (
     <main className="app">
-      <section className="content" style={{ width: "100%" }}>
+      <section
+        className="content"
+        style={{ width: "100%", paddingBottom: 40 }}
+      >
         <header className="topbar">
           <div>
             <span className="eyebrow">PORTAL DO CLIENTE</span>
@@ -295,7 +241,8 @@ export default function PainelCliente({
           </div>
 
           <div className="user-profile">
-            <UserRound size={26} />
+            <UserRound size={25} />
+
             <div>
               <strong>{cliente?.name || "Cliente"}</strong>
               <small>{session.user.email}</small>
@@ -303,6 +250,7 @@ export default function PainelCliente({
 
             <button
               className="nav-button"
+              type="button"
               onClick={() => void sair()}
             >
               <LogOut size={16} />
@@ -311,34 +259,41 @@ export default function PainelCliente({
           </div>
         </header>
 
-        <div className="welcome">
-          <span>ÁREA DO CLIENTE</span>
-          <h2>
+        <section style={boasVindas}>
+          <span style={textoAzul}>ÁREA DO CLIENTE</span>
+
+          <h1 style={tituloPrincipal}>
             Olá, {cliente?.name?.split(/\s+/)[0] || "Cliente"}!
-          </h2>
-          <p>
-            Acompanhe seus elevadores, chamados e solicitações.
+          </h1>
+
+          <p style={textoSecundario}>
+            Acompanhe seus elevadores e serviços de manutenção.
           </p>
-        </div>
+
+          <button
+            type="button"
+            className="nav-button"
+            onClick={() => void carregarDados()}
+            disabled={carregando}
+          >
+            <RefreshCw size={16} />
+            {carregando ? "Atualizando..." : "Atualizar informações"}
+          </button>
+        </section>
 
         {erro && (
           <div className="card" style={{ color: "#dc2626" }}>
-            <AlertCircle size={17} />
+            <AlertCircle size={18} />
             {erro}
-          </div>
-        )}
-
-        {mensagem && (
-          <div className="card" style={{ color: "#15803d" }}>
-            <CircleCheck size={17} />
-            {mensagem}
           </div>
         )}
 
         {!carregando && !cliente && (
           <div className="card">
             <AlertCircle color="#d97706" size={28} />
+
             <h3>Cadastro não vinculado</h3>
+
             <p>
               Sua conta ainda não está vinculada a um cadastro
               de cliente. Entre em contato com a empresa
@@ -349,122 +304,219 @@ export default function PainelCliente({
 
         {cliente && (
           <>
-            <div className="card">
-              <h3>
-                <Building2 size={19} />
-                Meu cadastro
+            <section style={resumoGrid}>
+              <div style={resumoCard}>
+                <div style={iconeResumo}>
+                  <Building2 size={22} />
+                </div>
+
+                <strong style={numeroResumo}>
+                  {elevadores.length}
+                </strong>
+
+                <span style={textoCard}>
+                  Meus elevadores
+                </span>
+              </div>
+
+              <div style={resumoCard}>
+                <div style={iconeResumo}>
+                  <ClipboardList size={22} />
+                </div>
+
+                <strong style={numeroResumo}>
+                  {chamadosAbertos}
+                </strong>
+
+                <span style={textoCard}>
+                  Chamados abertos
+                </span>
+              </div>
+
+              <div style={resumoCard}>
+                <div style={iconeResumo}>
+                  <CalendarDays size={22} />
+                </div>
+
+                <strong style={numeroResumo}>
+                  {proximasManutencoes.length}
+                </strong>
+
+                <span style={textoCard}>
+                  Próximas manutenções
+                </span>
+              </div>
+
+              <div style={resumoCard}>
+                <div style={iconeResumo}>
+                  <History size={22} />
+                </div>
+
+                <strong style={numeroResumo}>
+                  {historicoManutencoes.length}
+                </strong>
+
+                <span style={textoCard}>
+                  Manutenções realizadas
+                </span>
+              </div>
+            </section>
+
+            <section style={acessosRapidos}>
+              <h3 style={tituloSecao}>Acesso rápido</h3>
+
+              <div style={atalhosGrid}>
+                <button
+                  type="button"
+                  style={atalho}
+                  onClick={() => irPara("meus-elevadores")}
+                >
+                  <Building2 size={21} />
+                  <span>Meus elevadores</span>
+                  <ChevronRight size={17} />
+                </button>
+
+                <button
+                  type="button"
+                  style={atalho}
+                  onClick={() => irPara("meus-chamados")}
+                >
+                  <Wrench size={21} />
+                  <span>Meus chamados</span>
+                  <ChevronRight size={17} />
+                </button>
+
+                <button
+                  type="button"
+                  style={atalho}
+                  onClick={() => irPara("proximas-manutencoes")}
+                >
+                  <CalendarDays size={21} />
+                  <span>Próximas manutenções</span>
+                  <ChevronRight size={17} />
+                </button>
+
+                <button
+                  type="button"
+                  style={atalho}
+                  onClick={() => irPara("historico-manutencoes")}
+                >
+                  <History size={21} />
+                  <span>Histórico de serviços</span>
+                  <ChevronRight size={17} />
+                </button>
+              </div>
+            </section>
+
+            <section id="meus-elevadores" style={secao}>
+              <h3 style={tituloSecao}>
+                <Building2 size={20} />
+                Meus elevadores
+                <span style={contador}>{elevadores.length}</span>
               </h3>
-              <p><strong>{cliente.name}</strong></p>
-              <p>
-                Endereço: {cliente.address || "Não informado"}
-              </p>
-            </div>
 
-            <h3 className="section-title">
-              <Bell size={19} />
-              Notificações ({notificacoesNaoLidas} não lidas)
-            </h3>
-
-            <div className="card">
               {carregando ? (
-                <p>Carregando notificações...</p>
-              ) : notificacoes.length === 0 ? (
-                <p>Você não possui notificações.</p>
-              ) : (
-                notificacoes.map(item => (
-                  <div key={item.id} style={bloco}>
-                    <strong>{item.title}</strong>
-                    <p>{item.message}</p>
-                    <small style={secundario}>
-                      {dataBR(item.created_at)}
-                    </small>
-
-                    {!item.read_at && (
-                      <button
-                        className="nav-button"
-                        onClick={() =>
-                          void marcarNotificacaoLida(item.id)
-                        }
-                        style={{ marginTop: 8 }}
-                      >
-                        Marcar como lida
-                      </button>
-                    )}
-
-                    {item.read_at && (
-                      <small style={{ color: "#15803d" }}>
-                        Notificação lida
-                      </small>
-                    )}
-                  </div>
-                ))
-              )}
-            </div>
-
-            <h3 className="section-title">
-              <Building2 size={19} />
-              Meus elevadores ({elevadores.length})
-            </h3>
-
-            <div className="card">
-              {carregando ? (
-                <p>Carregando elevadores...</p>
+                <div className="card">
+                  <p>Carregando elevadores...</p>
+                </div>
               ) : elevadores.length === 0 ? (
-                <p>Nenhum elevador vinculado ao seu cadastro.</p>
+                <div className="card">
+                  <p>Nenhum elevador vinculado ao seu cadastro.</p>
+                </div>
               ) : (
-                <div style={lista}>
+                <div style={listaCards}>
                   {elevadores.map(item => (
-                    <div key={item.id} style={cartao}>
-                      <strong>{item.identification}</strong>
-                      <p>Tipo: {item.elevator_type || "Não informado"}</p>
-                      <p>Fabricante: {item.manufacturer || "Não informado"}</p>
-                      <p>Modelo: {item.model || "Não informado"}</p>
-                      <p>Série: {item.serial_number || "Não informado"}</p>
-                      <p>
-                        Situação: {item.status || "Não informada"}
-                      </p>
+                    <div key={item.id} style={cardConteudo}>
+                      <div style={linhaCard}>
+                        <div style={iconeElevador}>
+                          <Building2 size={23} />
+                        </div>
+
+                        <div style={{ flex: 1 }}>
+                          <strong>{item.identification}</strong>
+
+                          <p style={textoSecundario}>
+                            {item.manufacturer || "Fabricante não informado"}
+                          </p>
+                        </div>
+
+                        <span style={statusEquipamento}>
+                          {item.status || "Não informado"}
+                        </span>
+                      </div>
+
+                      <div style={detalhesGrid}>
+                        <div>
+                          <small>Tipo</small>
+                          <strong>
+                            {item.elevator_type || "Não informado"}
+                          </strong>
+                        </div>
+
+                        <div>
+                          <small>Modelo</small>
+                          <strong>
+                            {item.model || "Não informado"}
+                          </strong>
+                        </div>
+
+                        <div>
+                          <small>Número de série</small>
+                          <strong>
+                            {item.serial_number || "Não informado"}
+                          </strong>
+                        </div>
+                      </div>
                     </div>
                   ))}
                 </div>
               )}
-            </div>
+            </section>
 
-            <h3 className="section-title">
-              <Wrench size={19} />
-              Meus chamados ({ordens.length})
-            </h3>
+            <section id="meus-chamados" style={secao}>
+              <h3 style={tituloSecao}>
+                <Wrench size={20} />
+                Meus chamados
+                <span style={contador}>{chamados.length}</span>
+              </h3>
 
-            <div className="card">
               {carregando ? (
-                <p>Carregando chamados...</p>
-              ) : ordens.length === 0 ? (
-                <p>Você ainda não possui chamados registrados.</p>
+                <div className="card">
+                  <p>Carregando chamados...</p>
+                </div>
+              ) : chamados.length === 0 ? (
+                <div className="card">
+                  <p>
+                    Você ainda não possui chamados registrados.
+                  </p>
+                </div>
               ) : (
-                <div style={lista}>
-                  {ordens.map(item => {
-                    const pendente = solicitacaoDaOrdem(item.id);
-                    const formulario = formularioAberto === item.id;
-                    const cancelado = item.status === "cancelled";
-                    const passageiroPreso = item.type === "passenger_trapped";
+                <div style={listaCards}>
+                  {chamados.map(item => {
+                    const passageiroPreso =
+                      item.type === "passenger_trapped";
 
                     return (
-                      <details key={item.id} style={cartao}>
-                        <summary style={resumo}>
-                          <div>
-                            <strong>{item.title || "Chamado"}</strong>
-                            <p style={secundario}>
+                      <details key={item.id} style={cardConteudo}>
+                        <summary style={resumoDetalhe}>
+                          <div style={{ flex: 1 }}>
+                            <strong>
+                              {item.title || "Chamado"}
+                            </strong>
+
+                            <p style={textoSecundario}>
                               {nomeElevador(item.elevator_id)}
                             </p>
+
                             <span style={etiqueta}>
                               {statusTexto(item.status)}
                             </span>
                           </div>
-                          <span style={{ color: "#2563eb" }}>
-                            Detalhes
-                          </span>
+
+                          <ChevronRight size={19} />
                         </summary>
 
-                        <div style={detalhes}>
+                        <div style={detalhesChamado}>
                           <p>
                             <strong>Tipo:</strong>{" "}
                             {passageiroPreso
@@ -472,27 +524,13 @@ export default function PainelCliente({
                               : "Corretivo"}
                           </p>
 
-                          {passageiroPreso && (
-                            <div style={avisoEmergencia}>
-                              <strong>Atenção: ocorrência de emergência</strong>
-                              <p>
-                                Se houver passageiros retidos, a empresa
-                                responsável e os serviços de emergência
-                                devem ser acionados imediatamente. Este
-                                portal serve apenas para acompanhamento
-                                e registro, não substitui o atendimento
-                                de emergência.
-                              </p>
-                            </div>
-                          )}
-
                           <p>
                             <strong>Urgência:</strong>{" "}
                             {urgenciaTexto(item.urgency)}
                           </p>
 
                           <p>
-                            <strong>Abertura:</strong>{" "}
+                            <strong>Data de abertura:</strong>{" "}
                             {dataBR(item.created_at)}
                           </p>
 
@@ -510,186 +548,395 @@ export default function PainelCliente({
                             </p>
                           )}
 
-                          {cancelado && (
-                            <div style={aviso}>
-                              <strong>Chamado cancelado</strong>
-                              <p>
-                                {item.cancellation_reason ||
-                                  "Motivo não informado."}
-                              </p>
-                              <small>
-                                {item.cancelled_source === "client_request"
-                                  ? "Cancelamento solicitado pelo cliente"
-                                  : "Cancelamento realizado pela gestão"}
-                              </small>
-                            </div>
-                          )}
-
-                          {pendente && (
-                            <div style={avisoPendente}>
+                          {passageiroPreso && (
+                            <div style={avisoEmergencia}>
                               <strong>
-                                <Clock size={16} />
-                                Solicitação aguardando análise
+                                Atenção: ocorrência de emergência
                               </strong>
-                              <p>{pendente.reason}</p>
-                              <small>
-                                Solicitada em {dataBR(pendente.created_at)}
-                              </small>
+
+                              <p>
+                                Se houver passageiros retidos, a
+                                empresa responsável e os serviços
+                                de emergência devem ser acionados
+                                imediatamente. Este portal não
+                                substitui o atendimento de emergência.
+                              </p>
                             </div>
                           )}
-
-                          {!cancelado &&
-                            !pendente &&
-                            ["pending", "in_progress", "submitted", "under_review"].includes(item.status) && (
-                              <>
-                                {!formulario ? (
-                                  <button
-                                    type="button"
-                                    className="nav-button"
-                                    style={{ marginTop: 12 }}
-                                    onClick={() =>
-                                      setFormularioAberto(item.id)
-                                    }
-                                  >
-                                    Solicitar cancelamento
-                                  </button>
-                                ) : (
-                                  <div style={formularioEstilo}>
-                                    <strong>
-                                      Motivo do cancelamento
-                                    </strong>
-
-                                    <textarea
-                                      value={motivos[item.id] || ""}
-                                      onChange={event =>
-                                        setMotivos(lista => ({
-                                          ...lista,
-                                          [item.id]: event.target.value
-                                        }))
-                                      }
-                                      placeholder="Explique por que deseja cancelar este chamado..."
-                                      rows={4}
-                                      style={campoTexto}
-                                    />
-
-                                    <button
-                                      className="primary"
-                                      disabled={salvando}
-                                      onClick={() =>
-                                        void solicitarCancelamento(item.id)
-                                      }
-                                    >
-                                      <Send size={16} />
-                                      {salvando
-                                        ? "Enviando..."
-                                        : "Enviar solicitação"}
-                                    </button>
-
-                                    <button
-                                      className="nav-button"
-                                      onClick={() =>
-                                        setFormularioAberto(null)
-                                      }
-                                    >
-                                      Voltar
-                                    </button>
-                                  </div>
-                                )}
-                              </>
-                            )}
                         </div>
                       </details>
                     );
                   })}
                 </div>
               )}
-            </div>
+            </section>
 
-            <h3 className="section-title">
-              <Clock size={19} />
-              Histórico de cancelamentos
-            </h3>
+            <section
+              id="proximas-manutencoes"
+              style={secao}
+            >
+              <h3 style={tituloSecao}>
+                <CalendarDays size={20} />
+                Próximas manutenções
+                <span style={contador}>
+                  {proximasManutencoes.length}
+                </span>
+              </h3>
 
-            <div className="card">
-              {solicitacoes.length === 0 ? (
-                <p>Você ainda não possui solicitações de cancelamento.</p>
+              {carregando ? (
+                <div className="card">
+                  <p>Carregando programação...</p>
+                </div>
+              ) : proximasManutencoes.length === 0 ? (
+                <div className="card">
+                  <p>
+                    Não existem manutenções preventivas agendadas
+                    para o futuro neste momento.
+                  </p>
+                </div>
               ) : (
-                <div style={lista}>
-                  {solicitacoes.map(item => (
-                    <div key={item.id} style={cartao}>
-                      <strong>
-                        {item.status === "pending"
-                          ? "Aguardando análise"
-                          : item.status === "approved"
-                            ? "Cancelamento aprovado"
-                            : "Cancelamento recusado"}
-                      </strong>
+                <div style={listaCards}>
+                  {proximasManutencoes.map(item => (
+                    <div key={item.id} style={cardConteudo}>
+                      <div style={linhaCard}>
+                        <div style={iconeElevador}>
+                          <CalendarDays size={22} />
+                        </div>
 
-                      <p>Motivo: {item.reason}</p>
-                      <small style={secundario}>
-                        Solicitado em {dataBR(item.created_at)}
-                      </small>
+                        <div style={{ flex: 1 }}>
+                          <strong>
+                            {item.title || "Manutenção preventiva"}
+                          </strong>
 
-                      {item.review_reason && (
-                        <p>
-                          <strong>Resposta da empresa:</strong>{" "}
-                          {item.review_reason}
-                        </p>
-                      )}
+                          <p style={textoSecundario}>
+                            {nomeElevador(item.elevator_id)}
+                          </p>
+                        </div>
 
-                      {item.reviewed_at && (
-                        <small style={secundario}>
-                          Analisado em {dataBR(item.reviewed_at)}
-                        </small>
+                        <Clock color="#2563eb" size={20} />
+                      </div>
+
+                      <p style={dataDestaque}>
+                        {dataCurta(item.scheduled_at)}
+                      </p>
+
+                      <span style={etiqueta}>
+                        {statusTexto(item.status)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <section
+              id="historico-manutencoes"
+              style={secao}
+            >
+              <h3 style={tituloSecao}>
+                <History size={20} />
+                Histórico de manutenções
+                <span style={contador}>
+                  {historicoManutencoes.length}
+                </span>
+              </h3>
+
+              {carregando ? (
+                <div className="card">
+                  <p>Carregando histórico...</p>
+                </div>
+              ) : historicoManutencoes.length === 0 ? (
+                <div className="card">
+                  <p>
+                    Ainda não existem manutenções concluídas
+                    disponíveis para consulta.
+                  </p>
+                </div>
+              ) : (
+                <div style={listaCards}>
+                  {historicoManutencoes.map(item => (
+                    <div key={item.id} style={cardConteudo}>
+                      <div style={linhaCard}>
+                        <div style={iconeConcluido}>
+                          <CircleCheck size={22} />
+                        </div>
+
+                        <div style={{ flex: 1 }}>
+                          <strong>
+                            {item.title || "Manutenção preventiva"}
+                          </strong>
+
+                          <p style={textoSecundario}>
+                            {nomeElevador(item.elevator_id)}
+                          </p>
+                        </div>
+
+                        <span style={statusConcluido}>
+                          Concluída
+                        </span>
+                      </div>
+
+                      <p style={textoSecundario}>
+                        Conclusão: {dataBR(item.departure_at)}
+                      </p>
+
+                      {item.description && (
+                        <p>{item.description}</p>
                       )}
                     </div>
                   ))}
                 </div>
               )}
-            </div>
+            </section>
+
+            <section style={secao}>
+              <h3 style={tituloSecao}>
+                <Bell size={20} />
+                Notificações
+              </h3>
+
+              <div className="card">
+                <Bell size={25} color="#3985ff" />
+
+                <strong>Central de notificações</strong>
+
+                <p style={textoSecundario}>
+                  A integração de notificações gerais da empresa
+                  será disponibilizada em uma próxima etapa.
+                </p>
+              </div>
+            </section>
+
+            <section style={secao}>
+              <div className="card">
+                <div style={linhaCard}>
+                  <UserRound size={23} />
+
+                  <div style={{ flex: 1 }}>
+                    <strong>Meu cadastro</strong>
+
+                    <p style={textoSecundario}>
+                      {cliente.name}
+                    </p>
+
+                    <p style={textoSecundario}>
+                      <MapPin size={14} />
+                      {" "}
+                      {cliente.address || "Endereço não informado"}
+                    </p>
+
+                    <small style={textoSecundario}>
+                      {session.user.email}
+                    </small>
+                  </div>
+                </div>
+              </div>
+            </section>
           </>
         )}
 
-        <div className="card">
+        <footer style={rodape}>
+          <strong>NIVORA</strong>
+          <p>A memória técnica de cada elevador.</p>
+
           <button
             type="button"
             className="nav-button"
-            onClick={() => void carregarDados()}
-            disabled={carregando}
+            onClick={() => void sair()}
           >
-            <RefreshCw size={17} />
-            {carregando ? "Atualizando..." : "Atualizar informações"}
+            <LogOut size={16} />
+            Sair do portal
           </button>
-        </div>
+        </footer>
       </section>
     </main>
   );
 }
 
-const bloco: CSSProperties = {
-  padding: "14px 0",
-  borderBottom: "1px solid var(--border, #e5e7eb)"
+const boasVindas: CSSProperties = {
+  padding: "28px 22px",
+  margin: "18px 0",
+  borderRadius: 18,
+  background: "linear-gradient(135deg, #10264b, #164b9c)",
+  color: "#ffffff"
 };
 
-const secundario: CSSProperties = {
-  color: "var(--muted, #64748b)",
+const textoAzul: CSSProperties = {
+  color: "#8fc5ff",
+  fontSize: 12,
+  fontWeight: 700,
+  letterSpacing: 1.5
+};
+
+const tituloPrincipal: CSSProperties = {
+  fontSize: "clamp(25px, 5vw, 34px)",
+  margin: "12px 0 6px",
+  color: "#ffffff"
+};
+
+const textoSecundario: CSSProperties = {
+  color: "var(--muted, #94a3b8)",
   fontSize: 13
 };
 
-const lista: CSSProperties = {
+const resumoGrid: CSSProperties = {
   display: "grid",
+  gridTemplateColumns: "repeat(auto-fit, minmax(145px, 1fr))",
+  gap: 12,
+  marginBottom: 25
+};
+
+const resumoCard: CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  gap: 9,
+  padding: 17,
+  borderRadius: 15,
+  border: "1px solid var(--border, #24344d)",
+  background: "var(--card, #111f35)"
+};
+
+const iconeResumo: CSSProperties = {
+  color: "#3985ff"
+};
+
+const numeroResumo: CSSProperties = {
+  fontSize: 27,
+  color: "var(--text, #ffffff)"
+};
+
+const textoCard: CSSProperties = {
+  color: "var(--muted, #94a3b8)",
+  fontSize: 12
+};
+
+const acessosRapidos: CSSProperties = {
+  marginBottom: 30
+};
+
+const tituloSecao: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: 9,
+  margin: "25px 0 14px"
+};
+
+const atalhosGrid: CSSProperties = {
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
+  gap: 10
+};
+
+const atalho: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: 11,
+  padding: 15,
+  borderRadius: 12,
+  border: "1px solid var(--border, #24344d)",
+  background: "var(--card, #111f35)",
+  color: "var(--text, #ffffff)",
+  cursor: "pointer",
+  textAlign: "left",
+  fontSize: 13
+};
+
+const secao: CSSProperties = {
+  marginTop: 28,
+  scrollMarginTop: 20
+};
+
+const contador: CSSProperties = {
+  marginLeft: "auto",
+  padding: "3px 9px",
+  borderRadius: 20,
+  background: "#1d4ed8",
+  color: "#ffffff",
+  fontSize: 12
+};
+
+const listaCards: CSSProperties = {
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
+  gap: 13
+};
+
+const cardConteudo: CSSProperties = {
+  display: "block",
+  padding: 16,
+  border: "1px solid var(--border, #24344d)",
+  borderRadius: 14,
+  background: "var(--card, #111f35)",
+  color: "var(--text, #ffffff)"
+};
+
+const linhaCard: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
   gap: 12
 };
 
-const cartao: CSSProperties = {
-  display: "block",
-  padding: 14,
-  border: "1px solid var(--border, #e5e7eb)",
+const iconeElevador: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  width: 43,
+  height: 43,
+  flexShrink: 0,
   borderRadius: 12,
-  background: "var(--card, transparent)"
+  background: "rgba(37, 99, 235, 0.15)",
+  color: "#3985ff"
 };
 
-const resumo: CSSProperties = {
+const iconeConcluido: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  width: 43,
+  height: 43,
+  flexShrink: 0,
+  borderRadius: 12,
+  background: "rgba(22, 163, 74, 0.15)",
+  color: "#22c55e"
+};
+
+const detalhesGrid: CSSProperties = {
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))",
+  gap: 12,
+  marginTop: 17,
+  paddingTop: 13,
+  borderTop: "1px solid var(--border, #24344d)"
+};
+
+const statusEquipamento: CSSProperties = {
+  padding: "5px 9px",
+  borderRadius: 20,
+  background: "rgba(22, 163, 74, 0.14)",
+  color: "#22c55e",
+  fontSize: 11
+};
+
+const statusConcluido: CSSProperties = {
+  padding: "5px 9px",
+  borderRadius: 20,
+  background: "rgba(22, 163, 74, 0.14)",
+  color: "#22c55e",
+  fontSize: 11
+};
+
+const etiqueta: CSSProperties = {
+  display: "inline-block",
+  marginTop: 7,
+  padding: "5px 9px",
+  borderRadius: 20,
+  background: "rgba(37, 99, 235, 0.15)",
+  color: "#60a5fa",
+  fontSize: 11,
+  fontWeight: 600
+};
+
+const resumoDetalhe: CSSProperties = {
   display: "flex",
   alignItems: "center",
   justifyContent: "space-between",
@@ -698,62 +945,32 @@ const resumo: CSSProperties = {
   listStyle: "none"
 };
 
-const etiqueta: CSSProperties = {
-  display: "inline-block",
-  marginTop: 6,
-  padding: "4px 9px",
-  borderRadius: 20,
-  background: "#e0edff",
-  color: "#1d4ed8",
-  fontSize: 12,
-  fontWeight: 600
-};
-
-const detalhes: CSSProperties = {
+const detalhesChamado: CSSProperties = {
   marginTop: 14,
   paddingTop: 12,
-  borderTop: "1px solid var(--border, #e5e7eb)"
+  borderTop: "1px solid var(--border, #24344d)"
 };
 
-const aviso: CSSProperties = {
-  padding: 12,
-  marginTop: 12,
-  borderRadius: 10,
-  background: "#fee2e2",
-  color: "#991b1b"
-};
-
-const avisoPendente: CSSProperties = {
-  padding: 12,
-  marginTop: 12,
-  borderRadius: 10,
-  background: "#fef3c7",
-  color: "#92400e"
+const dataDestaque: CSSProperties = {
+  marginTop: 15,
+  fontSize: 18,
+  fontWeight: 700,
+  color: "#60a5fa"
 };
 
 const avisoEmergencia: CSSProperties = {
-  padding: 12,
+  padding: 13,
   margin: "12px 0",
   borderRadius: 10,
-  background: "#fff1f2",
-  color: "#9f1239",
-  border: "1px solid #fecdd3"
+  background: "#7f1d1d",
+  color: "#ffffff",
+  border: "1px solid #ef4444"
 };
 
-const formularioEstilo: CSSProperties = {
-  display: "grid",
-  gap: 10,
-  marginTop: 14
-};
-
-const campoTexto: CSSProperties = {
-  width: "100%",
-  padding: 12,
-  borderRadius: 8,
-  border: "1px solid var(--border, #cbd5e1)",
-  background: "var(--input, transparent)",
-  color: "inherit",
-  font: "inherit",
-  resize: "vertical",
-  boxSizing: "border-box"
+const rodape: CSSProperties = {
+  marginTop: 35,
+  padding: 22,
+  textAlign: "center",
+  borderTop: "1px solid var(--border, #24344d)",
+  color: "var(--muted, #94a3b8)"
 };
