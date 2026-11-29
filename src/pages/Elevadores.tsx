@@ -1,0 +1,421 @@
+
+import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
+
+import { database } from "../lib/database";
+import {
+  PlusCircle,
+  RefreshCw,
+  Building2,
+  Save,
+  Elevator as ElevatorIcon
+} from "lucide-react";
+
+interface Cliente {
+  id: string;
+  name: string;
+}
+
+interface Elevador {
+  id: string;
+  client_id: string;
+  identification: string;
+  elevator_type: string | null;
+  manufacturer: string | null;
+  model: string | null;
+  serial_number: string | null;
+  status: string;
+}
+
+const campoStyle = {
+  width: "100%",
+  padding: "12px",
+  border: "1px solid #d1d5db",
+  borderRadius: "8px",
+  marginTop: "6px",
+  boxSizing: "border-box" as const,
+  fontSize: "14px"
+};
+
+export default function Elevadores() {
+  const [clientes, setClientes] = useState<Cliente[]>([]);
+  const [elevadores, setElevadores] = useState<Elevador[]>([]);
+  const [companyId, setCompanyId] = useState<string | null>(null);
+
+  const [clienteId, setClienteId] = useState("");
+  const [identificacao, setIdentificacao] = useState("");
+  const [tipo, setTipo] = useState("passenger");
+  const [fabricante, setFabricante] = useState("");
+  const [modelo, setModelo] = useState("");
+  const [numeroSerie, setNumeroSerie] = useState("");
+  const [status, setStatus] = useState("unknown");
+
+  const [carregando, setCarregando] = useState(true);
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState("");
+  const [mensagem, setMensagem] = useState("");
+
+  async function carregarDados() {
+    if (!database) {
+      setErro("Banco de dados não configurado.");
+      setCarregando(false);
+      return;
+    }
+
+    setCarregando(true);
+    setErro("");
+
+    try {
+      const {
+        data: { user },
+        error: userError
+      } = await database.auth.getUser();
+
+      if (userError || !user) {
+        throw new Error("Usuário não autenticado.");
+      }
+
+      const { data: vinculo, error: vinculoError } =
+        await database
+          .from("company_members")
+          .select("company_id")
+          .eq("user_id", user.id)
+          .maybeSingle();
+
+      if (vinculoError) throw vinculoError;
+
+      if (!vinculo) {
+        throw new Error(
+          "Este usuário ainda não está vinculado a uma empresa."
+        );
+      }
+
+      setCompanyId(vinculo.company_id);
+
+      const { data: clientesData, error: clientesError } =
+        await database
+          .from("clients")
+          .select("id, name")
+          .eq("company_id", vinculo.company_id)
+          .order("name");
+
+      if (clientesError) throw clientesError;
+
+      setClientes((clientesData || []) as Cliente[]);
+
+      const { data: elevadoresData, error: elevadoresError } =
+        await database
+          .from("elevators")
+          .select(
+            "id, client_id, identification, elevator_type, manufacturer, model, serial_number, status"
+          )
+          .eq("company_id", vinculo.company_id)
+          .order("created_at", { ascending: false });
+
+      if (elevadoresError) throw elevadoresError;
+
+      setElevadores((elevadoresData || []) as Elevador[]);
+    } catch (error) {
+      setErro(
+        error instanceof Error
+          ? error.message
+          : "Não foi possível carregar os elevadores."
+      );
+    } finally {
+      setCarregando(false);
+    }
+  }
+
+  useEffect(() => {
+    carregarDados();
+  }, []);
+
+  async function cadastrarElevador(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (!database || !companyId) {
+      setErro("Não foi possível identificar a empresa.");
+      return;
+    }
+
+    if (!clienteId) {
+      setErro("Selecione o cliente responsável pelo elevador.");
+      return;
+    }
+
+    if (!identificacao.trim()) {
+      setErro("Informe a identificação do elevador.");
+      return;
+    }
+
+    setSalvando(true);
+    setErro("");
+    setMensagem("");
+
+    try {
+      const { error } = await database
+        .from("elevators")
+        .insert({
+          company_id: companyId,
+          client_id: clienteId,
+          identification: identificacao.trim(),
+          elevator_type: tipo,
+          manufacturer: fabricante.trim() || null,
+          model: modelo.trim() || null,
+          serial_number: numeroSerie.trim() || null,
+          status
+        });
+
+      if (error) throw error;
+
+      setClienteId("");
+      setIdentificacao("");
+      setTipo("passenger");
+      setFabricante("");
+      setModelo("");
+      setNumeroSerie("");
+      setStatus("unknown");
+
+      setMensagem("Elevador cadastrado com sucesso!");
+
+      await carregarDados();
+    } catch (error) {
+      setErro(
+        error instanceof Error
+          ? error.message
+          : "Não foi possível cadastrar o elevador."
+      );
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  function nomeCliente(id: string) {
+    return clientes.find(cliente => cliente.id === id)?.name
+      || "Cliente não encontrado";
+  }
+
+  function nomeTipo(valor: string | null) {
+    if (valor === "passenger") return "Passageiros";
+    if (valor === "cargo") return "Carga";
+    return "Não informado";
+  }
+
+  function nomeStatus(valor: string) {
+    const nomes: Record<string, string> = {
+      operational: "Em operação",
+      unavailable: "Indisponível",
+      under_review: "Em análise",
+      unknown: "Não verificado"
+    };
+
+    return nomes[valor] || valor;
+  }
+
+  return (
+    <section className="module-page">
+      <Building2 size={36} />
+
+      <h2>Cadastro de elevadores</h2>
+
+      <p>
+        Registre os elevadores e vincule cada equipamento
+        ao cliente responsável.
+      </p>
+
+      {erro && (
+        <div
+          style={{
+            padding: "12px",
+            marginBottom: "16px",
+            borderRadius: "8px",
+            background: "#fee2e2",
+            color: "#991b1b"
+          }}
+        >
+          {erro}
+        </div>
+      )}
+
+      {mensagem && (
+        <div
+          style={{
+            padding: "12px",
+            marginBottom: "16px",
+            borderRadius: "8px",
+            background: "#dcfce7",
+            color: "#166534"
+          }}
+        >
+          {mensagem}
+        </div>
+      )}
+
+      <div className="card">
+        <h3>
+          <PlusCircle size={20} />
+          Novo elevador
+        </h3>
+
+        {clientes.length === 0 && !carregando ? (
+          <p>
+            Cadastre primeiro um cliente no módulo CONNECT
+            para poder vincular um elevador.
+          </p>
+        ) : (
+          <form
+            onSubmit={cadastrarElevador}
+            style={{
+              display: "grid",
+              gap: "14px"
+            }}
+          >
+            <div>
+              <label>Cliente responsável *</label>
+              <select
+                style={campoStyle}
+                value={clienteId}
+                onChange={event => setClienteId(event.target.value)}
+                required
+              >
+                <option value="">Selecione um cliente</option>
+                {clientes.map(cliente => (
+                  <option key={cliente.id} value={cliente.id}>
+                    {cliente.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label>Identificação do elevador *</label>
+              <input
+                style={campoStyle}
+                value={identificacao}
+                onChange={event => setIdentificacao(event.target.value)}
+                placeholder="Ex.: Elevador social 01"
+                required
+              />
+            </div>
+
+            <div>
+              <label>Tipo de elevador</label>
+              <select
+                style={campoStyle}
+                value={tipo}
+                onChange={event => setTipo(event.target.value)}
+              >
+                <option value="passenger">Passageiros</option>
+                <option value="cargo">Carga</option>
+              </select>
+            </div>
+
+            <div>
+              <label>Fabricante</label>
+              <input
+                style={campoStyle}
+                value={fabricante}
+                onChange={event => setFabricante(event.target.value)}
+                placeholder="Fabricante"
+              />
+            </div>
+
+            <div>
+              <label>Modelo</label>
+              <input
+                style={campoStyle}
+                value={modelo}
+                onChange={event => setModelo(event.target.value)}
+                placeholder="Modelo do elevador"
+              />
+            </div>
+
+            <div>
+              <label>Número de série</label>
+              <input
+                style={campoStyle}
+                value={numeroSerie}
+                onChange={event => setNumeroSerie(event.target.value)}
+                placeholder="Número de série"
+              />
+            </div>
+
+            <div>
+              <label>Estado atual</label>
+              <select
+                style={campoStyle}
+                value={status}
+                onChange={event => setStatus(event.target.value)}
+              >
+                <option value="unknown">Não verificado</option>
+                <option value="operational">Em operação</option>
+                <option value="unavailable">Indisponível</option>
+                <option value="under_review">Em análise</option>
+              </select>
+            </div>
+
+            <button
+              className="primary"
+              type="submit"
+              disabled={salvando || carregando || !companyId}
+            >
+              <Save size={18} />
+              {salvando ? "Salvando..." : "Cadastrar elevador"}
+            </button>
+          </form>
+        )}
+      </div>
+
+      <div className="card">
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: "12px"
+          }}
+        >
+          <h3>
+            <ElevatorIcon size={20} />
+            Elevadores cadastrados
+          </h3>
+
+          <button
+            className="nav-button"
+            onClick={carregarDados}
+            disabled={carregando}
+          >
+            <RefreshCw size={16} />
+            Atualizar
+          </button>
+        </div>
+
+        {carregando ? (
+          <p>Carregando elevadores...</p>
+        ) : elevadores.length === 0 ? (
+          <p>Nenhum elevador cadastrado nesta empresa.</p>
+        ) : (
+          <>
+            <p>Total de elevadores: {elevadores.length}</p>
+
+            {elevadores.map(elevador => (
+              <div className="card" key={elevador.id}>
+                <strong>{elevador.identification}</strong>
+                <p>Cliente: {nomeCliente(elevador.client_id)}</p>
+                <p>Tipo: {nomeTipo(elevador.elevator_type)}</p>
+                {elevador.manufacturer && (
+                  <p>Fabricante: {elevador.manufacturer}</p>
+                )}
+                {elevador.model && <p>Modelo: {elevador.model}</p>}
+                {elevador.serial_number && (
+                  <p>Número de série: {elevador.serial_number}</p>
+                )}
+                <p>Estado: {nomeStatus(elevador.status)}</p>
+              </div>
+            ))}
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
