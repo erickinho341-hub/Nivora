@@ -4,6 +4,7 @@ import type { Session } from "@supabase/supabase-js";
 
 import Login from "./pages/Login";
 import Clientes from "./pages/Clientes";
+import Elevadores from "./pages/Elevadores";
 import Tecnicos from "./pages/Tecnicos";
 import Admin from "./pages/Admin";
 import DefinirSenha from "./pages/DefinirSenha";
@@ -18,7 +19,9 @@ import {
   ClipboardList,
   ArrowRight,
   Wrench,
-  ShieldCheck
+  ShieldCheck,
+  PlusCircle,
+  List
 } from "lucide-react";
 
 const modules = [
@@ -75,6 +78,7 @@ function conviteNaUrl() {
 
 export default function App() {
   const [activeModule, setActiveModule] = useState<string | null>(null);
+  const [activeConnectPage, setActiveConnectPage] = useState("clientes");
   const [session, setSession] = useState<Session | null>(null);
   const [verificando, setVerificando] = useState(true);
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
@@ -349,7 +353,50 @@ export default function App() {
         {activeModule === "admin" && isPlatformAdmin ? (
           <Admin />
         ) : activeModule === "connect" ? (
-          <Clientes />
+          <>
+            <div className="card">
+              <h3>CONNECT — Gestão de equipamentos e clientes</h3>
+
+              <div
+                style={{
+                  display: "flex",
+                  gap: "10px",
+                  flexWrap: "wrap",
+                  marginTop: "14px"
+                }}
+              >
+                <button
+                  className={
+                    activeConnectPage === "clientes"
+                      ? "primary"
+                      : "nav-button"
+                  }
+                  onClick={() => setActiveConnectPage("clientes")}
+                >
+                  <Users size={18} />
+                  Clientes
+                </button>
+
+                <button
+                  className={
+                    activeConnectPage === "elevadores"
+                      ? "primary"
+                      : "nav-button"
+                  }
+                  onClick={() => setActiveConnectPage("elevadores")}
+                >
+                  <Building2 size={18} />
+                  Elevadores
+                </button>
+              </div>
+            </div>
+
+            {activeConnectPage === "clientes" ? (
+              <Clientes />
+            ) : (
+              <Elevadores />
+            )}
+          </>
         ) : activeModule === "tech" ? (
           <Tecnicos />
         ) : activeModule === "dashboard" ? (
