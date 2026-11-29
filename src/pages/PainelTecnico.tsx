@@ -8,9 +8,11 @@ import {
   Clock,
   RefreshCw,
   UserRound,
-  Wrench
+  Wrench,
+  ClipboardList
 } from "lucide-react";
 import { database } from "../lib/database";
+import EvidenciasManutencao from "../components/EvidenciasManutencao";
 
 type TechnicianAvailability = "available" | "unavailable" | "busy";
 
@@ -38,6 +40,23 @@ type Registro = {
   [key: string]: any;
 };
 
+type ChecklistItem = {
+  id: string;
+  category: string;
+  description: string;
+  frequency: string | null;
+  display_order: number;
+};
+
+type ChecklistResult = {
+  id: string;
+  plan_item_id: string;
+  checklist_item_id: string;
+  result: string;
+  justification: string | null;
+  observations: string | null;
+};
+
 function mensagemErro(error: unknown): string {
   if (
     typeof error === "object" &&
@@ -52,6 +71,56 @@ function mensagemErro(error: unknown): string {
   return String(error || "Erro desconhecido.");
 }
 
+function formatarData(valor: string | null) {
+  if (!valor) return "Data não definida";
+
+  const data = new Date(
+    valor.length === 10 ? `${valor}T12:00:00` : valor
+  );
+
+  return Number.isNaN(data.getTime())
+    ? valor
+    : data.toLocaleString("pt-BR");
+}
+
+function statusVisita(status: string) {
+  const mapa: Record<string, string> = {
+    scheduled: "Pendente",
+    in_progress: "Em andamento",
+    submitted: "Enviada pelo técnico",
+    under_review: "Aguardando aprovação",
+    approved: "Aprovada",
+    returned: "Devolvida para correção",
+    cancelled: "Cancelada"
+  };
+
+  return mapa[status] || status || "Sem status";
+}
+
+function corStatus(status: string) {
+  const mapa: Record<string, string> = {
+    scheduled: "#64748b",
+    in_progress: "#2563eb",
+    submitted: "#7c3aed",
+    under_review: "#d97706",
+    approved: "#15803d",
+    returned: "#dc2626",
+    cancelled: "#64748b"
+  };
+
+  return mapa[status] || "#64748b";
+}
+
+function resultadoChecklist(resultado: string) {
+  const mapa: Record<string, string> = {
+    performed: "Realizado",
+    not_performed: "Não realizado",
+    not_applicable: "Não se aplica"
+  };
+
+  return mapa[resultado] || resultado;
+}
+
 export default function PainelTecnico({
   session,
   tecnico,
@@ -61,17 +130,29 @@ export default function PainelTecnico({
   tecnico: TechnicianProfile;
   onSair: () => Promise<void>;
 }) {
-  const [presenca, setPresenca] = useState<TechnicianPresence | null>(null);
+  const [presenca, setPresenca] =
+    useState<TechnicianPresence | null>(null);
+
   const [visitas, setVisitas] = useState<Registro[]>([]);
   const [ordens, setOrdens] = useState<Registro[]>([]);
   const [notificacoes, setNotificacoes] = useState<Registro[]>([]);
-  const [elevadores, setElevadores] = useState<Record<string, string>>({});
+
+  const [elevadores, setElevadores] =
+    useState<Record<string, string>>({});
+
+  const [checklistItens, setChecklistItens] =
+    useState<ChecklistItem[]>([]);
+
+  const [resultadosChecklist, setResultadosChecklist] =
+    useState<ChecklistResult[]>([]);
+
   const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
   const [mensagem, setMensagem] = useState("");
 
-  const primeiroNome = tecnico.name.trim().split(/\s+/)[0];
+  const primeiroNome =
+    tecnico.name.trim().split(/\s+/)[0] || "Técnico";
 
   const carregarDados = useCallback(async () => {
     const db = database;
@@ -147,17 +228,22 @@ export default function PainelTecnico({
         );
       }
 
-      setPresenca(presencaResult.data as TechnicianPresence | null);
-      setVisitas(visitasResult.data || []);
-      setOrdens(ordensResult.data || []);
+      const visitasCarregadas = visitasResult.data || [];
+      const ordensCarregadas = ordensResult.data || [];
+
+      setPresenca(
+        presencaResult.data as TechnicianPresence | null
+      );
+      setVisitas(visitasCarregadas);
+      setOrdens(ordensCarregadas);
       setNotificacoes(notificacoesResult.data || []);
 
       const ids = [
         ...new Set([
-          ...(visitasResult.data || []).map(
+          ...visitasCarregadas.map(
             (item: Registro) => item.elevator_id
           ),
-          ...(ordensResult.data || []).map(
+          ...ordensCarregadas.map(
             (item: Registro) => item.elevator_id
           )
         ].filter(Boolean))
@@ -166,28 +252,77 @@ export default function PainelTecnico({
       if (ids.length > 0) {
         const { data, error } = await db
           .from("elevators")
-          .select("uuid, identification")
+          .select("id, identification")
           .eq("company_id", tecnico.company_id)
-          .in("uuid", ids);
+          .in("id", ids);
 
         if (error) {
           throw new Error(
-            "Erro ao consultar elevadores: " + mensagemErro(error)
+            "Erro ao consultar elevadores: " +
+            mensagemErro(error)
           );
         }
 
         const mapa: Record<string, string> = {};
 
         (data || []).forEach((item: any) => {
-          mapa[item.uuid] = item.identification || "Elevador";
+          mapa[item.id] = item.identification || "Elevador";
         });
 
         setElevadores(mapa);
       } else {
         setElevadores({});
       }
+
+      const idsVisitas = visitasCarregadas.map(
+        (item: Registro) => item.id
+      );
+
+      if (idsVisitas.length > 0) {
+        const { data, error } = await db
+          .from("maintenance_checklist_results")
+          .select("*")
+          .eq("company_id", tecnico.company_id)
+          .in("plan_item_id", idsVisitas);
+
+        if (error) {
+          console.warn(
+            "NIVORA TECH - não foi possível carregar resultados do checklist:",
+            error
+          );
+          setResultadosChecklist([]);
+        } else {
+          setResultadosChecklist(
+            (data || []) as ChecklistResult[]
+          );
+        }
+      } else {
+        setResultadosChecklist([]);
+      }
+
+      const { data: itensChecklist, error: erroChecklist } =
+        await db
+          .from("maintenance_checklist_items")
+          .select("id, category, description, frequency, display_order")
+          .eq("active", true)
+          .order("display_order", { ascending: true });
+
+      if (erroChecklist) {
+        console.warn(
+          "NIVORA TECH - não foi possível carregar itens do checklist:",
+          erroChecklist
+        );
+        setChecklistItens([]);
+      } else {
+        setChecklistItens(
+          (itensChecklist || []) as ChecklistItem[]
+        );
+      }
     } catch (error) {
-      console.error("NIVORA TECH - erro ao carregar painel:", error);
+      console.error(
+        "NIVORA TECH - erro ao carregar painel:",
+        error
+      );
       setErro(mensagemErro(error));
     } finally {
       setCarregando(false);
@@ -218,6 +353,7 @@ export default function PainelTecnico({
           .single();
 
         if (error) throw error;
+
         setPresenca(data as TechnicianPresence);
       } else {
         const { data, error } = await db
@@ -236,13 +372,17 @@ export default function PainelTecnico({
           .single();
 
         if (error) throw error;
+
         setPresenca(data as TechnicianPresence);
       }
 
       setMensagem("Presença atualizada.");
       setErro("");
     } catch (error) {
-      setErro("Falha ao atualizar presença: " + mensagemErro(error));
+      setErro(
+        "Falha ao atualizar presença: " +
+        mensagemErro(error)
+      );
     }
   }
 
@@ -279,7 +419,8 @@ export default function PainelTecnico({
       setMensagem("Disponibilidade atualizada com sucesso.");
     } catch (error) {
       setErro(
-        "Falha ao atualizar disponibilidade: " + mensagemErro(error)
+        "Falha ao atualizar disponibilidade: " +
+        mensagemErro(error)
       );
     } finally {
       setSalvando(false);
@@ -351,18 +492,6 @@ export default function PainelTecnico({
     return () => window.clearInterval(intervalo);
   }, [presenca?.id, tecnico.id]);
 
-  function formatarData(valor: string | null) {
-    if (!valor) return "Data não definida";
-
-    const data = new Date(
-      valor.length === 10 ? `${valor}T12:00:00` : valor
-    );
-
-    return Number.isNaN(data.getTime())
-      ? valor
-      : data.toLocaleString("pt-BR");
-  }
-
   const disponibilidadeTexto =
     presenca?.availability === "available"
       ? "Disponível"
@@ -372,21 +501,92 @@ export default function PainelTecnico({
           ? "Indisponível"
           : "Sem registro";
 
+  function renderizarChecklist(visitaId: string) {
+    const resultados = resultadosChecklist.filter(
+      item => item.plan_item_id === visitaId
+    );
+
+    if (checklistItens.length === 0) {
+      return (
+        <p style={estiloSecundario}>
+          Checklist não disponível no momento.
+        </p>
+      );
+    }
+
+    return (
+      <div style={{ marginTop: 12 }}>
+        <h4 style={tituloDetalhe}>
+          <ClipboardList size={17} />
+          Checklist da manutenção
+        </h4>
+
+        {checklistItens.map(item => {
+          const resultado = resultados.find(
+            registro =>
+              registro.checklist_item_id === item.id
+          );
+
+          return (
+            <div key={item.id} style={linhaChecklist}>
+              <div>
+                <strong>{item.description}</strong>
+
+                <small style={estiloSecundario}>
+                  {item.category}
+                  {item.frequency
+                    ? ` · ${item.frequency}`
+                    : ""}
+                </small>
+              </div>
+
+              <span style={{
+                ...etiquetaChecklist,
+                color: resultado ? "#166534" : "#64748b",
+                background: resultado ? "#dcfce7" : "#f1f5f9"
+              }}>
+                {resultado
+                  ? resultadoChecklist(resultado.result)
+                  : "Pendente"}
+              </span>
+
+              {resultado?.justification && (
+                <p style={estiloSecundario}>
+                  Justificativa: {resultado.justification}
+                </p>
+              )}
+
+              {resultado?.observations && (
+                <p style={estiloSecundario}>
+                  Observações: {resultado.observations}
+                </p>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+
   return (
     <main className="app">
       <section className="content" style={{ width: "100%" }}>
         <header className="topbar">
           <div>
-            <span className="eyebrow">ÁREA DO PROFISSIONAL</span>
+            <span className="eyebrow">
+              ÁREA DO PROFISSIONAL
+            </span>
             <h2>NIVORA TECH</h2>
           </div>
 
           <div className="user-profile">
             <UserRound size={28} />
+
             <div>
               <strong>{tecnico.name}</strong>
               <small>{session.user.email}</small>
             </div>
+
             <button
               className="nav-button"
               onClick={() => void sair()}
@@ -414,9 +614,12 @@ export default function PainelTecnico({
           </div>
         )}
 
-        <h3 className="section-title">
-          <Bell size={19} /> Minhas notificações ({notificacoes.length})
-        </h3>
+        <div style={cabecalhoSecao}>
+          <h3 className="section-title">
+            <Bell size={19} />
+            Minhas notificações ({notificacoes.length})
+          </h3>
+        </div>
 
         <div className="card">
           {carregando ? (
@@ -425,21 +628,21 @@ export default function PainelTecnico({
             <p>Você não tem notificações novas.</p>
           ) : (
             notificacoes.map(item => (
-              <div
-                key={item.id}
-                style={{
-                  borderTop: "1px solid #ddd",
-                  padding: "12px 0"
-                }}
-              >
+              <div key={item.id} style={blocoNotificacao}>
                 <strong>{item.title}</strong>
                 <p>{item.message}</p>
-                <small>{formatarData(item.created_at)}</small>
+
+                <small style={estiloSecundario}>
+                  {formatarData(item.created_at)}
+                </small>
+
                 <p>
                   <button
                     className="primary"
                     disabled={salvando}
-                    onClick={() => void abrirNotificacao(item.id)}
+                    onClick={() =>
+                      void abrirNotificacao(item.id)
+                    }
                   >
                     Abrir notificação
                   </button>
@@ -450,7 +653,8 @@ export default function PainelTecnico({
         </div>
 
         <h3 className="section-title">
-          <CalendarDays size={19} /> Minha agenda preventiva
+          <CalendarDays size={19} />
+          Minha agenda preventiva ({visitas.length})
         </h3>
 
         <div className="card">
@@ -461,62 +665,142 @@ export default function PainelTecnico({
               Você ainda não possui manutenções preventivas programadas.
             </p>
           ) : (
-            visitas.map(item => (
-              <div
-                key={item.id}
-                style={{
-                  borderTop: "1px solid #ddd",
-                  padding: "12px 0"
-                }}
-              >
-                <strong>
-                  {elevadores[item.elevator_id] || "Elevador"}
-                </strong>
-                <p>Data: {formatarData(item.scheduled_date)}</p>
-                {item.scheduled_time && (
-                  <p>Horário: {item.scheduled_time}</p>
-                )}
-                <p>Frequência: {item.frequency || "Não informada"}</p>
-                <p>Status: {item.status || "Sem status"}</p>
-                {item.instructions && (
-                  <p>Orientações: {item.instructions}</p>
-                )}
-              </div>
-            ))
+            <div style={listaCartoes}>
+              {visitas.map(item => (
+                <details key={item.id} style={cartaoManutencao}>
+                  <summary style={resumoCartao}>
+                    <div style={{ minWidth: 0 }}>
+                      <strong style={nomeElevador}>
+                        {elevadores[item.elevator_id] || "Elevador"}
+                      </strong>
+
+                      <p style={textoCartao}>
+                        {formatarData(item.scheduled_date)}
+                        {item.scheduled_time
+                          ? ` · ${item.scheduled_time}`
+                          : ""}
+                      </p>
+
+                      <span style={{
+                        ...etiquetaStatus,
+                        color: corStatus(item.status),
+                        background: `${corStatus(item.status)}15`
+                      }}>
+                        {statusVisita(item.status)}
+                      </span>
+                    </div>
+
+                    <span style={indicadorExpandir}>
+                      Ver detalhes
+                    </span>
+                  </summary>
+
+                  <div style={conteudoCartao}>
+                    <div style={gradeInformacoes}>
+                      <div>
+                        <small style={estiloSecundario}>
+                          Frequência
+                        </small>
+                        <strong>
+                          {item.frequency || "Não informada"}
+                        </strong>
+                      </div>
+
+                      <div>
+                        <small style={estiloSecundario}>
+                          Data programada
+                        </small>
+                        <strong>
+                          {formatarData(item.scheduled_date)}
+                        </strong>
+                      </div>
+                    </div>
+
+                    {item.instructions && (
+                      <div style={blocoOrientacoes}>
+                        <strong>Orientações da gestão</strong>
+                        <p>{item.instructions}</p>
+                      </div>
+                    )}
+
+                    {renderizarChecklist(item.id)}
+
+                    <EvidenciasManutencao
+                      companyId={tecnico.company_id}
+                      visitaId={item.id}
+                    />
+                  </div>
+                </details>
+              ))}
+            </div>
           )}
         </div>
 
         <h3 className="section-title">
-          <Wrench size={19} /> Minhas ordens corretivas
+          <Wrench size={19} />
+          Minhas ordens corretivas ({ordens.length})
         </h3>
 
         <div className="card">
           {carregando ? (
             <p>Carregando ordens...</p>
           ) : ordens.length === 0 ? (
-            <p>Você não possui ordens corretivas atribuídas.</p>
+            <p>
+              Você não possui ordens corretivas atribuídas.
+            </p>
           ) : (
-            ordens.map(item => (
-              <div
-                key={item.id}
-                style={{
-                  borderTop: "1px solid #ddd",
-                  padding: "12px 0"
-                }}
-              >
-                <strong>{item.title || "Ordem corretiva"}</strong>
-                <p>
-                  Elevador:{" "}
-                  {elevadores[item.elevator_id] || "Não identificado"}
-                </p>
-                <p>Urgência: {item.urgency || "Não informada"}</p>
-                <p>Status: {item.status || "Sem status"}</p>
-                {item.description && <p>{item.description}</p>}
-                {item.scheduled_at && (
-                  <p>Agendamento: {formatarData(item.scheduled_at)}</p>
-                )}
-              </div>
-            ))
+            <div style={listaCartoes}>
+              {ordens.map(item => (
+                <details key={item.id} style={cartaoManutencao}>
+                  <summary style={resumoCartao}>
+                    <div style={{ minWidth: 0 }}>
+                      <strong style={nomeElevador}>
+                        {item.title || "Ordem corretiva"}
+                      </strong>
+
+                      <p style={textoCartao}>
+                        Elevador:{" "}
+                        {elevadores[item.elevator_id] ||
+                          "Não identificado"}
+                      </p>
+
+                      <span style={etiquetaUrgencia}>
+                        Urgência: {item.urgency || "Não informada"}
+                      </span>
+                    </div>
+
+                    <span style={indicadorExpandir}>
+                      Ver detalhes
+                    </span>
+                  </summary>
+
+                  <div style={conteudoCartao}>
+                    <p>
+                      <strong>Status:</strong>{" "}
+                      {item.status || "Sem status"}
+                    </p>
+
+                    {item.description && (
+                      <div style={blocoOrientacoes}>
+                        <strong>Descrição da ocorrência</strong>
+                        <p>{item.description}</p>
+                      </div>
+                    )}
+
+                    {item.scheduled_at && (
+                      <p>
+                        <strong>Agendamento:</strong>{" "}
+                        {formatarData(item.scheduled_at)}
+                      </p>
+                    )}
+
+                    <p style={estiloSecundario}>
+                      Ordem corretiva atribuída pela gestão.
+                    </p>
+                  </div>
+                </details>
+              ))}
+            </div>
           )}
         </div>
 
@@ -525,25 +809,30 @@ export default function PainelTecnico({
         </h3>
 
         <div className="card">
-          <p>
+          <p style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <CircleCheck
               size={18}
               color={presenca?.is_online ? "#16a34a" : "#808080"}
             />
+
             <strong>
-              {presenca?.is_online ? "Conectado" : "Desconectado"}
+              {presenca?.is_online
+                ? "Conectado"
+                : "Desconectado"}
             </strong>
           </p>
 
           <p>
-            Disponibilidade: <strong>{disponibilidadeTexto}</strong>
+            Disponibilidade:{" "}
+            <strong>{disponibilidadeTexto}</strong>
           </p>
 
           <button
             className="primary"
             onClick={() => void atualizarPresenca()}
           >
-            <RefreshCw size={16} /> Atualizar presença
+            <RefreshCw size={16} />
+            Atualizar presença
           </button>
 
           <button
@@ -553,7 +842,9 @@ export default function PainelTecnico({
                 : "nav-button"
             }
             disabled={salvando || !presenca}
-            onClick={() => void alterarDisponibilidade("available")}
+            onClick={() =>
+              void alterarDisponibilidade("available")
+            }
           >
             Disponível
           </button>
@@ -565,13 +856,16 @@ export default function PainelTecnico({
                 : "nav-button"
             }
             disabled={salvando || !presenca}
-            onClick={() => void alterarDisponibilidade("unavailable")}
+            onClick={() =>
+              void alterarDisponibilidade("unavailable")
+            }
           >
             Indisponível
           </button>
 
           <p>
-            <Clock size={16} /> Última atividade:{" "}
+            <Clock size={16} />
+            Última atividade:{" "}
             {presenca?.last_seen_at
               ? formatarData(presenca.last_seen_at)
               : "Sem registro"}
@@ -590,3 +884,129 @@ export default function PainelTecnico({
     </main>
   );
 }
+
+const cabecalhoSecao: React.CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "space-between"
+};
+
+const listaCartoes: React.CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  gap: 12,
+  maxHeight: 620,
+  overflowY: "auto",
+  padding: 2
+};
+
+const cartaoManutencao: React.CSSProperties = {
+  border: "1px solid #e2e8f0",
+  borderRadius: 12,
+  background: "#ffffff",
+  overflow: "hidden"
+};
+
+const resumoCartao: React.CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "space-between",
+  gap: 12,
+  padding: 14,
+  cursor: "pointer",
+  listStyle: "none"
+};
+
+const nomeElevador: React.CSSProperties = {
+  display: "block",
+  fontSize: 15,
+  overflowWrap: "anywhere"
+};
+
+const textoCartao: React.CSSProperties = {
+  margin: "6px 0",
+  color: "#64748b",
+  fontSize: 13
+};
+
+const etiquetaStatus: React.CSSProperties = {
+  display: "inline-block",
+  padding: "5px 9px",
+  borderRadius: 20,
+  fontSize: 11,
+  fontWeight: 700
+};
+
+const etiquetaUrgencia: React.CSSProperties = {
+  display: "inline-block",
+  padding: "5px 9px",
+  borderRadius: 20,
+  background: "#fff7ed",
+  color: "#c2410c",
+  fontSize: 11,
+  fontWeight: 700
+};
+
+const indicadorExpandir: React.CSSProperties = {
+  flexShrink: 0,
+  color: "#2563eb",
+  fontSize: 12,
+  fontWeight: 600
+};
+
+const conteudoCartao: React.CSSProperties = {
+  borderTop: "1px solid #e2e8f0",
+  padding: 14
+};
+
+const gradeInformacoes: React.CSSProperties = {
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))",
+  gap: 12
+};
+
+const blocoOrientacoes: React.CSSProperties = {
+  marginTop: 14,
+  padding: 12,
+  borderRadius: 9,
+  background: "#f8fafc",
+  overflowWrap: "anywhere"
+};
+
+const tituloDetalhe: React.CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: 8,
+  marginBottom: 10
+};
+
+const linhaChecklist: React.CSSProperties = {
+  display: "grid",
+  gridTemplateColumns: "minmax(0, 1fr) auto",
+  gap: 8,
+  padding: "10px 0",
+  borderBottom: "1px solid #e2e8f0",
+  fontSize: 13
+};
+
+const etiquetaChecklist: React.CSSProperties = {
+  alignSelf: "start",
+  padding: "4px 7px",
+  borderRadius: 7,
+  fontSize: 10,
+  fontWeight: 700,
+  whiteSpace: "nowrap"
+};
+
+const estiloSecundario: React.CSSProperties = {
+  display: "block",
+  marginTop: 5,
+  color: "#64748b",
+  fontSize: 12,
+  overflowWrap: "anywhere"
+};
+
+const blocoNotificacao: React.CSSProperties = {
+  borderTop: "1px solid #e2e8f0",
+  padding: "12px 0"
+};
