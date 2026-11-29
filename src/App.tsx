@@ -2,6 +2,7 @@
 import { useState } from "react";
 import Clientes from "./pages/Clientes";
 import Tecnicos from "./pages/Tecnicos";
+import { testarConexao } from "./lib/database";
 
 import {
   Database,
@@ -55,10 +56,32 @@ const modules = [
 
 export default function App() {
   const [activeModule, setActiveModule] = useState("dashboard");
+  const [testando, setTestando] = useState(false);
+  const [resultado, setResultado] = useState<{
+    conectado: boolean;
+    mensagem: string;
+  } | null>(null);
 
   const selected = modules.find(
     module => module.id === activeModule
   );
+
+  async function verificarSupabase() {
+    setTestando(true);
+    setResultado(null);
+
+    try {
+      const resposta = await testarConexao();
+      setResultado(resposta);
+    } catch {
+      setResultado({
+        conectado: false,
+        mensagem: "Não foi possível realizar o teste."
+      });
+    } finally {
+      setTestando(false);
+    }
+  }
 
   return (
     <main className="app">
@@ -128,6 +151,57 @@ export default function App() {
                 acompanhar manutenções e preservar o histórico
                 técnico de cada elevador.
               </p>
+            </div>
+
+            <div className="card">
+              <h3>
+                <Database size={20} />
+                Conexão com banco de dados
+              </h3>
+
+              <p>
+                Verifique se o Supabase está respondendo
+                às solicitações do NIVORA.
+              </p>
+
+              <button
+                className="primary"
+                onClick={verificarSupabase}
+                disabled={testando}
+              >
+                {testando
+                  ? "Testando conexão..."
+                  : "Testar conexão com Supabase"}
+              </button>
+
+              {resultado && (
+                <div
+                  style={{
+                    marginTop: 16,
+                    padding: 12,
+                    borderRadius: 8,
+                    background: resultado.conectado
+                      ? "#dcfce7"
+                      : "#fee2e2",
+                    color: resultado.conectado
+                      ? "#166534"
+                      : "#991b1b"
+                  }}
+                >
+                  <strong>
+                    {resultado.conectado
+                      ? "Conexão confirmada"
+                      : "Falha no teste"}
+                  </strong>
+
+                  <p>{resultado.mensagem}</p>
+                </div>
+              )}
+
+              <small>
+                Este teste verifica a comunicação com o Supabase.
+                Não cria nem modifica registros.
+              </small>
             </div>
 
             <h3 className="section-title">Seus módulos</h3>
