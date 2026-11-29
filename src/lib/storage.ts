@@ -1,98 +1,108 @@
 
-export type ElevatorType = "passenger" | "cargo";
+import type { TechnicianPresence } from "./nivora";
 
-export type ElevatorStatus =
-  | "operational"
-  | "unavailable"
-  | "under_review"
-  | "unknown";
+const PREFIX = "nivora";
+const PRESENCE_COLLECTION = "presenca_tecnicos";
 
-export interface Company {
-  id: string;
-  name: string;
-  cnpj: string;
-  phone: string;
-  email: string;
-  address: string;
+function getKey(collection: string, companyId: string) {
+  return `${PREFIX}:${companyId}:${collection}`;
 }
 
-export interface Client {
-  id: string;
-  companyId: string;
-  name: string;
-  document: string;
-  phone: string;
-  email: string;
-  address: string;
+export function getCollection<T>(
+  collection: string,
+  companyId: string
+): T[] {
+  if (typeof window === "undefined") return [];
+
+  try {
+    const data = localStorage.getItem(getKey(collection, companyId));
+    return data ? JSON.parse(data) as T[] : [];
+  } catch {
+    return [];
+  }
 }
 
-export interface Elevator {
-  id: string;
-  companyId: string;
-  clientId: string;
-  identification: string;
-  type: ElevatorType;
-  manufacturer: string;
-  model: string;
-  serialNumber: string;
-  status: ElevatorStatus;
+export function saveCollection<T>(
+  collection: string,
+  companyId: string,
+  data: T[]
+): void {
+  if (typeof window === "undefined") return;
+
+  localStorage.setItem(
+    getKey(collection, companyId),
+    JSON.stringify(data)
+  );
 }
 
-export interface Technician {
-  id: string;
-  companyId: string;
-  name: string;
-  phone: string;
-  qualifications: string[];
-  available: boolean;
-
-  code?: string;
-  email?: string;
-  professionalRegistration?: string;
-  admissionDate?: string;
-  serviceRegion?: string;
-  certifications?: string[];
-  status?: "active" | "inactive" | "on_leave";
-  photoPath?: string | null;
+export function addItem<T extends { id: string }>(
+  collection: string,
+  companyId: string,
+  item: T
+): T[] {
+  const current = getCollection<T>(collection, companyId);
+  const updated = [...current, item];
+  saveCollection(collection, companyId, updated);
+  return updated;
 }
 
-export interface TechnicalEvent {
-  id: string;
-  companyId: string;
-  clientId: string;
-  elevatorId: string;
-  type: string;
-  description: string;
-  createdAt: string;
+export function updateItem<T extends { id: string }>(
+  collection: string,
+  companyId: string,
+  updatedItem: T
+): T[] {
+  const current = getCollection<T>(collection, companyId);
+  const updated = current.map(item =>
+    item.id === updatedItem.id ? updatedItem : item
+  );
+
+  saveCollection(collection, companyId, updated);
+  return updated;
 }
 
-export interface MaintenanceOrder {
-  id: string;
-  companyId: string;
-  clientId: string;
-  elevatorId: string;
-  technicianId: string | null;
-  type: "preventive" | "corrective";
-  status: string;
-  title: string;
-  description: string;
-  urgency: "P1" | "P2" | "P3" | "P4";
-  scheduledAt: string | null;
+export function removeItem(
+  collection: string,
+  companyId: string,
+  id: string
+): void {
+  const current = getCollection<{ id: string }>(collection, companyId);
+
+  saveCollection(
+    collection,
+    companyId,
+    current.filter(item => item.id !== id)
+  );
 }
 
-export type TechnicianAvailability =
-  | "available"
-  | "unavailable"
-  | "busy";
+export function getTechnicianPresence(
+  companyId: string
+): TechnicianPresence[] {
+  return getCollection<TechnicianPresence>(
+    PRESENCE_COLLECTION,
+    companyId
+  );
+}
 
-export interface TechnicianPresence {
-  id: string;
-  companyId: string;
-  technicianId: string;
-  isOnline: boolean;
-  availability: TechnicianAvailability;
-  lastSeenAt: string | null;
-  availabilityUpdatedAt: string | null;
-  activeOrderId: string | null;
-  locationPermission: boolean;
+export function saveTechnicianPresence(
+  companyId: string,
+  presence: TechnicianPresence
+): TechnicianPresence[] {
+  const current = getTechnicianPresence(companyId);
+  const exists = current.some(item => item.id === presence.id);
+
+  const updated = exists
+    ? current.map(item =>
+        item.id === presence.id ? presence : item
+      )
+    : [...current, presence];
+
+  saveCollection(PRESENCE_COLLECTION, companyId, updated);
+  return updated;
+}
+
+export function addTechnicianPresence(
+  companyId: string,
+  presence: TechnicianPresence
+): TechnicianPresence[] {
+  return addItem(PRESENCE_COLLECTION, companyId, presence);
 }
