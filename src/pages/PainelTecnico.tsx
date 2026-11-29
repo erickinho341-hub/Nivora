@@ -38,6 +38,20 @@ type Registro = {
   [key: string]: any;
 };
 
+function mensagemErro(error: unknown): string {
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "message" in error
+  ) {
+    return String((error as { message: unknown }).message);
+  }
+
+  if (error instanceof Error) return error.message;
+
+  return String(error || "Erro desconhecido.");
+}
+
 export default function PainelTecnico({
   session,
   tecnico,
@@ -68,6 +82,7 @@ export default function PainelTecnico({
       return;
     }
 
+    setCarregando(true);
     setErro("");
 
     try {
@@ -104,10 +119,33 @@ export default function PainelTecnico({
           .order("created_at", { ascending: false })
       ]);
 
-      if (presencaResult.error) throw presencaResult.error;
-      if (visitasResult.error) throw visitasResult.error;
-      if (ordensResult.error) throw ordensResult.error;
-      if (notificacoesResult.error) throw notificacoesResult.error;
+      if (presencaResult.error) {
+        throw new Error(
+          "Erro ao consultar presença: " +
+          mensagemErro(presencaResult.error)
+        );
+      }
+
+      if (visitasResult.error) {
+        throw new Error(
+          "Erro ao consultar agenda preventiva: " +
+          mensagemErro(visitasResult.error)
+        );
+      }
+
+      if (ordensResult.error) {
+        throw new Error(
+          "Erro ao consultar ordens corretivas: " +
+          mensagemErro(ordensResult.error)
+        );
+      }
+
+      if (notificacoesResult.error) {
+        throw new Error(
+          "Erro ao consultar notificações: " +
+          mensagemErro(notificacoesResult.error)
+        );
+      }
 
       setPresenca(presencaResult.data as TechnicianPresence | null);
       setVisitas(visitasResult.data || []);
@@ -132,7 +170,11 @@ export default function PainelTecnico({
           .eq("company_id", tecnico.company_id)
           .in("id", ids);
 
-        if (error) throw error;
+        if (error) {
+          throw new Error(
+            "Erro ao consultar elevadores: " + mensagemErro(error)
+          );
+        }
 
         const mapa: Record<string, string> = {};
 
@@ -145,11 +187,9 @@ export default function PainelTecnico({
         setElevadores({});
       }
     } catch (error) {
-      setErro(
-        error instanceof Error
-          ? error.message
-          : "Erro ao carregar o painel."
-      );
+      console.error("NIVORA TECH - erro ao carregar painel:", error);
+
+      setErro(mensagemErro(error));
     } finally {
       setCarregando(false);
     }
@@ -203,11 +243,7 @@ export default function PainelTecnico({
       setMensagem("Presença atualizada.");
       setErro("");
     } catch (error) {
-      setErro(
-        error instanceof Error
-          ? error.message
-          : "Falha ao atualizar presença."
-      );
+      setErro("Falha ao atualizar presença: " + mensagemErro(error));
     }
   }
 
@@ -244,9 +280,7 @@ export default function PainelTecnico({
       setMensagem("Disponibilidade atualizada com sucesso.");
     } catch (error) {
       setErro(
-        error instanceof Error
-          ? error.message
-          : "Falha ao atualizar disponibilidade."
+        "Falha ao atualizar disponibilidade: " + mensagemErro(error)
       );
     } finally {
       setSalvando(false);
@@ -276,9 +310,8 @@ export default function PainelTecnico({
       await carregarDados();
     } catch (error) {
       setErro(
-        error instanceof Error
-          ? error.message
-          : "Não foi possível abrir a notificação."
+        "Não foi possível abrir a notificação: " +
+        mensagemErro(error)
       );
     } finally {
       setSalvando(false);
@@ -300,7 +333,8 @@ export default function PainelTecnico({
 
       if (error) {
         setErro(
-          "Não foi possível atualizar a presença antes de sair."
+          "Não foi possível atualizar a presença antes de sair: " +
+          mensagemErro(error)
         );
       }
     }
