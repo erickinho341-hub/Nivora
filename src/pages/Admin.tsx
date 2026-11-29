@@ -10,7 +10,9 @@ import {
   RefreshCw,
   Pencil,
   X,
-  Save
+  Save,
+  Mail,
+  UserPlus
 } from "lucide-react";
 
 import { database } from "../lib/database";
@@ -39,8 +41,12 @@ export default function Admin() {
   const [empresas, setEmpresas] = useState<Empresa[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState(false);
+  const [enviandoConvite, setEnviandoConvite] = useState(false);
+
   const [mostrarFormulario, setMostrarFormulario] = useState(false);
   const [empresaEditando, setEmpresaEditando] = useState<string | null>(null);
+  const [empresaConvite, setEmpresaConvite] = useState<string | null>(null);
+
   const [erro, setErro] = useState("");
   const [mensagem, setMensagem] = useState("");
 
@@ -50,6 +56,9 @@ export default function Admin() {
   const [email, setEmail] = useState("");
   const [endereco, setEndereco] = useState("");
 
+  const [nomeAdministrador, setNomeAdministrador] = useState("");
+  const [emailAdministrador, setEmailAdministrador] = useState("");
+
   function limparFormulario() {
     setNome("");
     setCnpj("");
@@ -58,6 +67,12 @@ export default function Admin() {
     setEndereco("");
     setEmpresaEditando(null);
     setMostrarFormulario(false);
+  }
+
+  function limparConvite() {
+    setNomeAdministrador("");
+    setEmailAdministrador("");
+    setEmpresaConvite(null);
   }
 
   async function carregarEmpresas() {
@@ -173,6 +188,63 @@ export default function Admin() {
     }
   }
 
+  async function enviarConvite(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (!database || !empresaConvite) {
+      setErro("Selecione uma empresa válida.");
+      return;
+    }
+
+    if (!nomeAdministrador.trim() || !emailAdministrador.trim()) {
+      setErro("Informe o nome e o e-mail do administrador.");
+      return;
+    }
+
+    setEnviandoConvite(true);
+    setErro("");
+    setMensagem("");
+
+    try {
+      const { data, error } = await database.functions.invoke(
+        "criar-administrador-empresa",
+        {
+          body: {
+            company_id: empresaConvite,
+            name: nomeAdministrador.trim(),
+            email: emailAdministrador.trim().toLowerCase()
+          }
+        }
+      );
+
+      if (error) {
+        throw new Error(
+          "Não foi possível concluir o convite. Verifique a função no Supabase antes de tentar novamente."
+        );
+      }
+
+      if (!data?.success) {
+        throw new Error(
+          data?.error || "O convite não foi concluído."
+        );
+      }
+
+      setMensagem(
+        `Solicitação de convite concluída para ${emailAdministrador.trim()}. Verifique o envio do e-mail.`
+      );
+
+      limparConvite();
+    } catch (error) {
+      setErro(
+        error instanceof Error
+          ? error.message
+          : "Não foi possível enviar o convite."
+      );
+    } finally {
+      setEnviandoConvite(false);
+    }
+  }
+
   return (
     <section className="module-page">
       <ShieldCheck size={38} />
@@ -254,9 +326,7 @@ export default function Admin() {
             }}
           >
             <h3>
-              {empresaEditando
-                ? "Editar empresa"
-                : "Nova empresa"}
+              {empresaEditando ? "Editar empresa" : "Nova empresa"}
             </h3>
 
             <div>
@@ -379,7 +449,8 @@ export default function Admin() {
                     display: "flex",
                     justifyContent: "space-between",
                     alignItems: "center",
-                    gap: "10px"
+                    gap: "10px",
+                    flexWrap: "wrap"
                   }}
                 >
                   <strong>{empresa.name}</strong>
@@ -397,6 +468,88 @@ export default function Admin() {
                 {empresa.phone && <p>Telefone: {empresa.phone}</p>}
                 {empresa.email && <p>E-mail: {empresa.email}</p>}
                 {empresa.address && <p>Endereço: {empresa.address}</p>}
+
+                <button
+                  className="primary"
+                  style={{ marginTop: "12px" }}
+                  onClick={() => {
+                    setErro("");
+                    setMensagem("");
+                    setEmpresaConvite(empresa.id);
+                    setNomeAdministrador("");
+                    setEmailAdministrador("");
+                  }}
+                  disabled={enviandoConvite}
+                >
+                  <UserPlus size={18} />
+                  Convidar administrador
+                </button>
+
+                {empresaConvite === empresa.id && (
+                  <form
+                    onSubmit={enviarConvite}
+                    style={{
+                      marginTop: "16px",
+                      display: "grid",
+                      gap: "14px"
+                    }}
+                  >
+                    <h3>
+                      <Mail size={18} />
+                      Administrador de {empresa.name}
+                    </h3>
+
+                    <div>
+                      <label>Nome do administrador *</label>
+                      <input
+                        style={campoStyle}
+                        value={nomeAdministrador}
+                        onChange={event =>
+                          setNomeAdministrador(event.target.value)
+                        }
+                        placeholder="Nome completo"
+                        maxLength={150}
+                        required
+                      />
+                    </div>
+
+                    <div>
+                      <label>E-mail do administrador *</label>
+                      <input
+                        style={campoStyle}
+                        type="email"
+                        value={emailAdministrador}
+                        onChange={event =>
+                          setEmailAdministrador(event.target.value)
+                        }
+                        placeholder="administrador@email.com"
+                        maxLength={254}
+                        required
+                      />
+                    </div>
+
+                    <button
+                      className="primary"
+                      type="submit"
+                      disabled={enviandoConvite}
+                    >
+                      <Mail size={18} />
+                      {enviandoConvite
+                        ? "Processando convite..."
+                        : "Enviar convite"}
+                    </button>
+
+                    <button
+                      className="nav-button"
+                      type="button"
+                      disabled={enviandoConvite}
+                      onClick={limparConvite}
+                    >
+                      <X size={16} />
+                      Cancelar
+                    </button>
+                  </form>
+                )}
               </div>
             ))}
           </div>
