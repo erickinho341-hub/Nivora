@@ -60,7 +60,7 @@ const modules = [
 ];
 
 export default function App() {
-  const [activeModule, setActiveModule] = useState("dashboard");
+  const [activeModule, setActiveModule] = useState<string | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [verificando, setVerificando] = useState(true);
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
@@ -75,6 +75,7 @@ export default function App() {
   useEffect(() => {
     if (!database) {
       setVerificando(false);
+      setVerificandoAdmin(false);
       return;
     }
 
@@ -85,6 +86,7 @@ export default function App() {
     } = database.auth.onAuthStateChange((_event, novaSessao) => {
       if (ativo) {
         setSession(novaSessao);
+        setActiveModule(null);
         setVerificando(false);
       }
     });
@@ -154,6 +156,29 @@ export default function App() {
   }, [session?.user.id]);
 
   useEffect(() => {
+    if (!session || verificandoAdmin) return;
+
+    const chave = `nivora_active_module_${session.user.id}`;
+    const paginaSalva = sessionStorage.getItem(chave);
+
+    const paginaValida =
+      modules.some(module => module.id === paginaSalva) ||
+      (paginaSalva === "admin" && isPlatformAdmin);
+
+    setActiveModule(
+      paginaValida ? paginaSalva : "dashboard"
+    );
+  }, [session?.user.id, verificandoAdmin, isPlatformAdmin]);
+
+  useEffect(() => {
+    if (!session || verificandoAdmin || !activeModule) return;
+
+    const chave = `nivora_active_module_${session.user.id}`;
+
+    sessionStorage.setItem(chave, activeModule);
+  }, [activeModule, session?.user.id, verificandoAdmin]);
+
+  useEffect(() => {
     if (!isPlatformAdmin && activeModule === "admin") {
       setActiveModule("dashboard");
     }
@@ -183,10 +208,23 @@ export default function App() {
 
     if (error) {
       alert("Não foi possível encerrar a sessão.");
+      return;
     }
+
+    if (session) {
+      sessionStorage.removeItem(
+        `nivora_active_module_${session.user.id}`
+      );
+    }
+
+    setActiveModule(null);
   }
 
-  if (verificando || verificandoAdmin) {
+  if (
+    verificando ||
+    verificandoAdmin ||
+    (session !== null && activeModule === null)
+  ) {
     return (
       <main className="app">
         <div className="module-page">
@@ -385,4 +423,4 @@ export default function App() {
       </section>
     </main>
   );
-      }
+}
