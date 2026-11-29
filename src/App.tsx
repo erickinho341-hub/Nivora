@@ -29,7 +29,11 @@ import {
   Menu,
   X,
   Server,
-  ChartNoAxesCombined
+  ChartNoAxesCombined,
+  Plus,
+  CalendarDays,
+  ChevronRight,
+  Settings2
 } from "lucide-react";
 
 const modules = [
@@ -79,10 +83,7 @@ type TechnicianProfile = {
 
 function conviteNaUrl() {
   const parametros = new URLSearchParams(window.location.search);
-
-  const hash = new URLSearchParams(
-    window.location.hash.replace(/^#/, "")
-  );
+  const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
 
   return (
     parametros.get("definir-senha") === "1" ||
@@ -95,692 +96,146 @@ const estilos = `
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap');
 
 .nv-app {
-  min-height: 100vh;
-  display: flex;
-  background: #07111f;
-  color: #e8f1fc;
-  font-family: 'DM Sans', sans-serif;
+  min-height:100vh;display:flex;background:#07111f;color:#e8f1fc;
+  font-family:'DM Sans',sans-serif;
 }
-
 .nv-sidebar {
-  width: 258px;
-  min-width: 258px;
-  min-height: 100vh;
-  background: #09182a;
-  border-right: 1px solid rgba(123,169,218,.13);
-  padding: 26px 17px;
-  display: flex;
-  flex-direction: column;
-  z-index: 20;
+  width:258px;min-width:258px;min-height:100vh;background:#09182a;
+  border-right:1px solid rgba(123,169,218,.13);padding:26px 17px;
+  display:flex;flex-direction:column;z-index:20;
 }
-
-.nv-brand {
-  padding: 5px 12px 31px;
-  border-bottom: 1px solid rgba(123,169,218,.13);
-  margin-bottom: 25px;
+.nv-brand {padding:5px 12px 31px;border-bottom:1px solid rgba(123,169,218,.13);margin-bottom:25px}
+.nv-brand-line {display:flex;align-items:center;gap:11px}
+.nv-brand-symbol,.nv-loading-logo {
+  width:39px;height:39px;border-radius:12px;display:grid;place-items:center;
+  color:#061426;background:linear-gradient(145deg,#56d9ff,#168bdb);
+  box-shadow:0 5px 22px rgba(30,166,229,.22)
 }
-
-.nv-brand-line {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-}
-
-.nv-brand-symbol {
-  width: 39px;
-  height: 39px;
-  border-radius: 12px;
-  display: grid;
-  place-items: center;
-  color: #061426;
-  background: linear-gradient(145deg,#56d9ff,#168bdb);
-  box-shadow: 0 5px 22px rgba(30,166,229,.22);
-}
-
-.nv-brand h1 {
-  margin: 0;
-  color: #f4f9ff;
-  font-family: 'Manrope',sans-serif;
-  font-size: 25px;
-  font-weight: 800;
-  letter-spacing: 2px;
-}
-
-.nv-brand p {
-  color: #7792ad;
-  font-size: 10px;
-  margin: 8px 0 0;
-  letter-spacing: .5px;
-}
-
-.nv-menu-label {
-  padding: 0 12px;
-  margin: 0 0 10px;
-  color: #607c99;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 1.5px;
-}
-
+.nv-brand h1 {margin:0;color:#f4f9ff;font:800 25px 'Manrope',sans-serif;letter-spacing:2px}
+.nv-brand p {color:#7792ad;font-size:10px;margin:8px 0 0;letter-spacing:.5px}
+.nv-menu-label {padding:0 12px;margin:0 0 10px;color:#607c99;font-size:10px;font-weight:800;letter-spacing:1.5px}
 .nv-nav {
-  width: 100%;
-  border: 0;
-  background: transparent;
-  color: #8da5bf;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 13px 12px;
-  margin: 3px 0;
-  border-radius: 11px;
-  cursor: pointer;
-  text-align: left;
-  font: 600 13px 'DM Sans',sans-serif;
-  transition: .2s ease;
+  width:100%;border:0;background:transparent;color:#8da5bf;display:flex;
+  align-items:center;gap:12px;padding:13px 12px;margin:3px 0;border-radius:11px;
+  cursor:pointer;text-align:left;font:600 13px 'DM Sans',sans-serif;transition:.2s
 }
-
-.nv-nav:hover {
-  background: rgba(49,139,203,.11);
-  color: #e8f5ff;
-}
-
-.nv-nav.active {
-  color: #68d7ff;
-  background: linear-gradient(90deg,rgba(23,142,205,.22),rgba(23,142,205,.07));
-  box-shadow: inset 3px 0 #35c5f4;
-}
-
-.nv-nav-icon {
-  display: grid;
-  place-items: center;
-  width: 21px;
-}
-
-.nv-sidebar-bottom {
-  margin-top: auto;
-  padding-top: 20px;
-}
-
-.nv-sidebar-note {
-  padding: 14px;
-  border-radius: 13px;
-  background: rgba(28,103,153,.13);
-  border: 1px solid rgba(79,171,222,.15);
-}
-
-.nv-sidebar-note strong {
-  display: block;
-  font-size: 11px;
-  color: #b8d9ef;
-  margin-bottom: 5px;
-}
-
-.nv-sidebar-note span {
-  color: #718da8;
-  font-size: 10px;
-  line-height: 1.5;
-}
-
-.nv-main {
-  flex: 1;
-  min-width: 0;
-  padding: 0 34px 25px;
-}
-
-.nv-topbar {
-  min-height: 91px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 15px;
-  border-bottom: 1px solid rgba(123,169,218,.13);
-  margin-bottom: 29px;
-}
-
-.nv-top-title {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.nv-top-title h2 {
-  margin: 3px 0 0;
-  color: #f1f7ff;
-  font: 800 20px 'Manrope',sans-serif;
-}
-
-.nv-eyebrow {
-  color: #58c9f2;
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 1.7px;
-}
-
-.nv-profile {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  min-width: 0;
-}
-
-.nv-avatar {
-  width: 39px;
-  height: 39px;
-  flex: 0 0 39px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  color: #b9edff;
-  background: #123a59;
-  border: 1px solid rgba(81,192,239,.35);
-  font-size: 12px;
-  font-weight: 800;
-}
-
-.nv-profile-info {
-  min-width: 0;
-}
-
-.nv-profile-info strong {
-  display: block;
-  color: #e7f2ff;
-  font-size: 12px;
-}
-
-.nv-profile-info small {
-  display: block;
-  color: #7792ad;
-  font-size: 10px;
-  margin-top: 3px;
-  overflow-wrap: anywhere;
-}
-
-.nv-logout {
-  border: 1px solid rgba(137,165,195,.2);
-  border-radius: 9px;
-  background: transparent;
-  color: #9eb4ca;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 9px 12px;
-  cursor: pointer;
-  font: 600 11px 'DM Sans',sans-serif;
-}
-
-.nv-logout:hover {
-  color: #ff9d9d;
-  border-color: rgba(255,120,120,.4);
-}
-
+.nv-nav:hover {background:rgba(49,139,203,.11);color:#e8f5ff}
+.nv-nav.active {color:#68d7ff;background:linear-gradient(90deg,rgba(23,142,205,.22),rgba(23,142,205,.07));box-shadow:inset 3px 0 #35c5f4}
+.nv-nav-icon {display:grid;place-items:center;width:21px}
+.nv-sidebar-bottom {margin-top:auto;padding-top:20px}
+.nv-sidebar-note {padding:14px;border-radius:13px;background:rgba(28,103,153,.13);border:1px solid rgba(79,171,222,.15)}
+.nv-sidebar-note strong {display:block;font-size:11px;color:#b8d9ef;margin-bottom:5px}
+.nv-sidebar-note span {color:#718da8;font-size:10px;line-height:1.5}
+.nv-main {flex:1;min-width:0;padding:0 34px 25px}
+.nv-topbar {min-height:91px;display:flex;align-items:center;justify-content:space-between;gap:15px;border-bottom:1px solid rgba(123,169,218,.13);margin-bottom:29px}
+.nv-top-title {display:flex;align-items:center;gap:12px}
+.nv-top-title h2 {margin:3px 0 0;color:#f1f7ff;font:800 20px 'Manrope',sans-serif}
+.nv-eyebrow {color:#58c9f2;font-size:9px;font-weight:800;letter-spacing:1.7px}
+.nv-profile {display:flex;align-items:center;gap:11px;min-width:0}
+.nv-avatar {width:39px;height:39px;flex:0 0 39px;border-radius:50%;display:grid;place-items:center;color:#b9edff;background:#123a59;border:1px solid rgba(81,192,239,.35);font-size:12px;font-weight:800}
+.nv-profile-info {min-width:0}
+.nv-profile-info strong {display:block;color:#e7f2ff;font-size:12px}
+.nv-profile-info small {display:block;color:#7792ad;font-size:10px;margin-top:3px;overflow-wrap:anywhere}
+.nv-logout {border:1px solid rgba(137,165,195,.2);border-radius:9px;background:transparent;color:#9eb4ca;display:flex;align-items:center;gap:7px;padding:9px 12px;cursor:pointer;font:600 11px 'DM Sans',sans-serif}
+.nv-logout:hover {color:#ff9d9d;border-color:rgba(255,120,120,.4)}
 .nv-welcome {
-  position: relative;
-  overflow: hidden;
-  padding: 32px;
-  border-radius: 19px;
-  background:
-    radial-gradient(ellipse at 85% 20%,rgba(23,155,222,.24),transparent 43%),
-    linear-gradient(115deg,#102c49,#0c2037 65%,#102c47);
-  border: 1px solid rgba(80,173,225,.22);
-  margin-bottom: 23px;
+  position:relative;overflow:hidden;padding:34px;border-radius:19px;
+  background:radial-gradient(ellipse at 85% 20%,rgba(23,155,222,.27),transparent 43%),linear-gradient(115deg,#102c49,#0c2037 65%,#102c47);
+  border:1px solid rgba(80,173,225,.22);margin-bottom:20px
 }
-
-.nv-welcome:after {
-  content: "";
-  position: absolute;
-  width: 230px;
-  height: 230px;
-  right: -70px;
-  bottom: -140px;
-  border: 1px solid rgba(93,204,248,.2);
-  border-radius: 50%;
-  box-shadow: 0 0 0 22px rgba(93,204,248,.025),0 0 0 45px rgba(93,204,248,.025);
+.nv-welcome:after {content:"";position:absolute;width:230px;height:230px;right:-70px;bottom:-140px;border:1px solid rgba(93,204,248,.2);border-radius:50%;box-shadow:0 0 0 22px rgba(93,204,248,.025),0 0 0 45px rgba(93,204,248,.025);pointer-events:none}
+.nv-welcome-label {color:#64d6ff;font-size:10px;font-weight:800;letter-spacing:1.8px}
+.nv-welcome h1 {max-width:620px;margin:13px 0 10px;color:#f4f9ff;font:800 clamp(24px,3vw,34px) 'Manrope',sans-serif;line-height:1.2}
+.nv-welcome p {max-width:590px;margin:0;color:#a3bdd5;font-size:13px;line-height:1.7}
+.nv-welcome-user {display:inline-flex;align-items:center;gap:7px;margin-top:20px;padding:8px 11px;border-radius:8px;background:rgba(73,176,224,.12);color:#bdeaff;font-size:11px}
+.nv-section-heading {display:flex;justify-content:space-between;align-items:center;gap:12px;margin:27px 0 14px}
+.nv-section-heading h3 {margin:0;color:#eaf4ff;font:700 15px 'Manrope',sans-serif}
+.nv-section-heading span {color:#6f8ca8;font-size:10px}
+.nv-quick-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:25px}
+.nv-quick {
+  display:flex;align-items:center;gap:12px;text-align:left;padding:15px;
+  border:1px solid rgba(117,163,204,.16);border-radius:13px;
+  background:#0c1c2e;color:#e8f4ff;cursor:pointer;transition:.2s
 }
-
-.nv-welcome-label {
-  color: #64d6ff;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 1.8px;
+.nv-quick:hover {border-color:rgba(68,194,244,.48);background:#10263d;transform:translateY(-2px)}
+.nv-quick-icon {width:38px;height:38px;flex:0 0 38px;display:grid;place-items:center;border-radius:10px;background:rgba(43,159,224,.14);color:#61cfff}
+.nv-quick strong {display:block;font-size:11px}
+.nv-quick small {display:block;margin-top:4px;color:#829bb5;font-size:10px}
+.nv-quick-arrow {margin-left:auto;color:#58cafa}
+.nv-module-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
+.nv-module-card {min-height:205px;padding:21px;border:1px solid rgba(117,163,204,.16);border-radius:15px;background:linear-gradient(145deg,#10243a,#0c1b2d);color:#eaf4ff;text-align:left;cursor:pointer;transition:.2s}
+.nv-module-card:hover {transform:translateY(-3px);border-color:rgba(68,194,244,.5);background:linear-gradient(145deg,#142e49,#10243a)}
+.nv-module-icon {width:43px;height:43px;display:grid;place-items:center;border-radius:12px;margin-bottom:17px}
+.nv-module-icon.blue {color:#61cfff;background:rgba(43,159,224,.15)}
+.nv-module-icon.cyan {color:#5be3e2;background:rgba(43,204,196,.13)}
+.nv-module-icon.violet {color:#b8a2ff;background:rgba(145,112,242,.14)}
+.nv-module-icon.orange {color:#ffbd75;background:rgba(237,151,70,.13)}
+.nv-module-card h4 {margin:0 0 8px;color:#e9f5ff;font-size:13px;font-weight:800;letter-spacing:.3px}
+.nv-module-card p {min-height:39px;margin:0;color:#829bb5;font-size:11px;line-height:1.6}
+.nv-module-link {display:flex;align-items:center;gap:7px;margin-top:17px;color:#59cafa;font-size:10px;font-weight:800}
+.nv-bottom-grid {display:grid;grid-template-columns:1.2fr .8fr;gap:15px;margin-top:20px}
+.nv-panel {padding:20px;border:1px solid rgba(117,163,204,.15);border-radius:15px;background:#0c1c2e}
+.nv-panel h3 {display:flex;align-items:center;gap:9px;margin:0 0 10px;color:#e6f2ff;font:700 13px 'Manrope',sans-serif}
+.nv-panel p {margin:0;color:#829bb5;font-size:11px;line-height:1.6}
+.nv-test-button {display:inline-flex;align-items:center;justify-content:center;gap:8px;margin-top:15px;padding:10px 15px;border:0;border-radius:9px;color:#061626;background:linear-gradient(100deg,#64d8fa,#2aabe7);cursor:pointer;font:800 11px 'DM Sans',sans-serif}
+.nv-test-button:disabled {opacity:.6;cursor:wait}
+.nv-result {margin-top:13px;padding:11px;border-radius:9px;font-size:11px}
+.nv-result.success {color:#8af0c1;background:rgba(37,178,119,.12);border:1px solid rgba(37,178,119,.22)}
+.nv-result.error {color:#ffaaaa;background:rgba(225,76,76,.12);border:1px solid rgba(225,76,76,.22)}
+.nv-result p {margin-top:5px;color:inherit}
+.nv-feature-row {display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid rgba(117,163,204,.1)}
+.nv-feature-row:last-child {border-bottom:0}
+.nv-feature-row>span {color:#55c9f4}
+.nv-feature-row strong {display:block;color:#c9d9e9;font-size:11px}
+.nv-feature-row small {display:block;color:#718ba5;font-size:10px;margin-top:3px}
+.nv-module-header {padding:21px 23px;border:1px solid rgba(117,163,204,.15);border-radius:14px;background:#0d2034;margin-bottom:19px}
+.nv-module-header h3 {margin:0 0 7px;color:#e8f4ff;font:700 16px 'Manrope',sans-serif}
+.nv-module-header p {margin:0;color:#819bb5;font-size:12px;line-height:1.6}
+.nv-connect-tabs {display:flex;flex-wrap:wrap;gap:9px;margin-top:17px}
+.nv-tab {display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border:1px solid rgba(117,163,204,.2);border-radius:9px;background:#10243a;color:#9db4ca;cursor:pointer;font:600 11px 'DM Sans',sans-serif}
+.nv-tab.active {color:#65d4fa;border-color:rgba(65,190,239,.4);background:rgba(35,139,190,.15)}
+.nv-empty {min-height:260px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:25px;border:1px solid rgba(117,163,204,.15);border-radius:15px;background:#0c1c2e}
+.nv-empty-icon {color:#58cafa;margin-bottom:13px}
+.nv-empty h3 {margin:0 0 7px;color:#e5f2ff;font-size:16px}
+.nv-empty p {max-width:420px;color:#829bb5;font-size:12px;line-height:1.6}
+.nv-footer {padding:26px 0 5px;color:#536d86;text-align:center;font-size:10px}
+.nv-mobile-menu {display:none;border:1px solid rgba(117,163,204,.2);background:#10243a;color:#75d7fa;border-radius:9px;padding:8px}
+.nv-loading {min-height:100vh;display:grid;place-items:center;background:#07111f;color:#dceeff;font-family:'DM Sans',sans-serif}
+.nv-loading-card {text-align:center}
+.nv-loading-logo {width:58px;height:58px;margin:0 auto 17px;border-radius:17px}
+.nv-loading h2 {margin:0;font:800 23px 'Manrope',sans-serif;letter-spacing:2px}
+.nv-loading p {color:#829bb5;font-size:12px}
+@media(max-width:1100px) {
+  .nv-module-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-
-.nv-welcome h1 {
-  max-width: 620px;
-  margin: 13px 0 10px;
-  color: #f4f9ff;
-  font: 800 clamp(24px,3vw,34px) 'Manrope',sans-serif;
-  line-height: 1.2;
-}
-
-.nv-welcome p {
-  max-width: 590px;
-  margin: 0;
-  color: #a3bdd5;
-  font-size: 13px;
-  line-height: 1.7;
-}
-
-.nv-section-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  margin: 28px 0 15px;
-}
-
-.nv-section-heading h3 {
-  margin: 0;
-  color: #eaf4ff;
-  font: 700 15px 'Manrope',sans-serif;
-}
-
-.nv-section-heading span {
-  color: #6f8ca8;
-  font-size: 10px;
-}
-
-.nv-module-grid {
-  display: grid;
-  grid-template-columns: repeat(3,minmax(0,1fr));
-  gap: 15px;
-}
-
-.nv-module-card {
-  min-height: 205px;
-  padding: 21px;
-  border: 1px solid rgba(117,163,204,.16);
-  border-radius: 15px;
-  background: linear-gradient(145deg,#10243a,#0c1b2d);
-  color: #eaf4ff;
-  text-align: left;
-  cursor: pointer;
-  transition: transform .2s ease,border-color .2s ease,background .2s ease;
-}
-
-.nv-module-card:hover {
-  transform: translateY(-3px);
-  border-color: rgba(68,194,244,.5);
-  background: linear-gradient(145deg,#142e49,#10243a);
-}
-
-.nv-module-icon {
-  width: 43px;
-  height: 43px;
-  display: grid;
-  place-items: center;
-  border-radius: 12px;
-  margin-bottom: 17px;
-}
-
-.nv-module-icon.blue {
-  color: #61cfff;
-  background: rgba(43,159,224,.15);
-}
-
-.nv-module-icon.cyan {
-  color: #5be3e2;
-  background: rgba(43,204,196,.13);
-}
-
-.nv-module-icon.violet {
-  color: #b8a2ff;
-  background: rgba(145,112,242,.14);
-}
-
-.nv-module-icon.orange {
-  color: #ffbd75;
-  background: rgba(237,151,70,.13);
-}
-
-.nv-module-card h4 {
-  margin: 0 0 8px;
-  color: #e9f5ff;
-  font-size: 13px;
-  font-weight: 800;
-  letter-spacing: .3px;
-}
-
-.nv-module-card p {
-  min-height: 39px;
-  margin: 0;
-  color: #829bb5;
-  font-size: 11px;
-  line-height: 1.6;
-}
-
-.nv-module-link {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin-top: 17px;
-  color: #59cafa;
-  font-size: 10px;
-  font-weight: 800;
-}
-
-.nv-bottom-grid {
-  display: grid;
-  grid-template-columns: 1.2fr .8fr;
-  gap: 15px;
-  margin-top: 20px;
-}
-
-.nv-panel {
-  padding: 20px;
-  border: 1px solid rgba(117,163,204,.15);
-  border-radius: 15px;
-  background: #0c1c2e;
-}
-
-.nv-panel h3 {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  margin: 0 0 10px;
-  color: #e6f2ff;
-  font: 700 13px 'Manrope',sans-serif;
-}
-
-.nv-panel p {
-  margin: 0;
-  color: #829bb5;
-  font-size: 11px;
-  line-height: 1.6;
-}
-
-.nv-test-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin-top: 15px;
-  padding: 10px 15px;
-  border: 0;
-  border-radius: 9px;
-  color: #061626;
-  background: linear-gradient(100deg,#64d8fa,#2aabe7);
-  cursor: pointer;
-  font: 800 11px 'DM Sans',sans-serif;
-}
-
-.nv-test-button:disabled {
-  opacity: .6;
-  cursor: wait;
-}
-
-.nv-result {
-  margin-top: 13px;
-  padding: 11px;
-  border-radius: 9px;
-  font-size: 11px;
-}
-
-.nv-result.success {
-  color: #8af0c1;
-  background: rgba(37,178,119,.12);
-  border: 1px solid rgba(37,178,119,.22);
-}
-
-.nv-result.error {
-  color: #ffaaaa;
-  background: rgba(225,76,76,.12);
-  border: 1px solid rgba(225,76,76,.22);
-}
-
-.nv-result p {
-  margin-top: 5px;
-  color: inherit;
-}
-
-.nv-feature-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 0;
-  border-bottom: 1px solid rgba(117,163,204,.1);
-}
-
-.nv-feature-row:last-child {
-  border-bottom: 0;
-}
-
-.nv-feature-row > span {
-  color: #55c9f4;
-}
-
-.nv-feature-row strong {
-  display: block;
-  color: #c9d9e9;
-  font-size: 11px;
-}
-
-.nv-feature-row small {
-  display: block;
-  color: #718ba5;
-  font-size: 10px;
-  margin-top: 3px;
-}
-
-.nv-module-header {
-  padding: 21px 23px;
-  border: 1px solid rgba(117,163,204,.15);
-  border-radius: 14px;
-  background: #0d2034;
-  margin-bottom: 19px;
-}
-
-.nv-module-header h3 {
-  margin: 0 0 7px;
-  color: #e8f4ff;
-  font: 700 16px 'Manrope',sans-serif;
-}
-
-.nv-module-header p {
-  margin: 0;
-  color: #819bb5;
-  font-size: 12px;
-  line-height: 1.6;
-}
-
-.nv-connect-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 9px;
-  margin-top: 17px;
-}
-
-.nv-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  border: 1px solid rgba(117,163,204,.2);
-  border-radius: 9px;
-  background: #10243a;
-  color: #9db4ca;
-  cursor: pointer;
-  font: 600 11px 'DM Sans',sans-serif;
-}
-
-.nv-tab.active {
-  color: #65d4fa;
-  border-color: rgba(65,190,239,.4);
-  background: rgba(35,139,190,.15);
-}
-
-.nv-empty {
-  min-height: 260px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  padding: 25px;
-  border: 1px solid rgba(117,163,204,.15);
-  border-radius: 15px;
-  background: #0c1c2e;
-}
-
-.nv-empty-icon {
-  color: #58cafa;
-  margin-bottom: 13px;
-}
-
-.nv-empty h3 {
-  margin: 0 0 7px;
-  color: #e5f2ff;
-  font-size: 16px;
-}
-
-.nv-empty p {
-  max-width: 420px;
-  color: #829bb5;
-  font-size: 12px;
-  line-height: 1.6;
-}
-
-.nv-footer {
-  padding: 26px 0 5px;
-  color: #536d86;
-  text-align: center;
-  font-size: 10px;
-}
-
-.nv-mobile-menu {
-  display: none;
-  border: 1px solid rgba(117,163,204,.2);
-  background: #10243a;
-  color: #75d7fa;
-  border-radius: 9px;
-  padding: 8px;
-}
-
-.nv-loading {
-  min-height: 100vh;
-  display: grid;
-  place-items: center;
-  background: #07111f;
-  color: #dceeff;
-  font-family: 'DM Sans',sans-serif;
-}
-
-.nv-loading-card {
-  text-align: center;
-}
-
-.nv-loading-logo {
-  width: 58px;
-  height: 58px;
-  margin: 0 auto 17px;
-  display: grid;
-  place-items: center;
-  color: #061426;
-  background: linear-gradient(145deg,#56d9ff,#168bdb);
-  border-radius: 17px;
-}
-
-.nv-loading h2 {
-  margin: 0;
-  font: 800 23px 'Manrope',sans-serif;
-  letter-spacing: 2px;
-}
-
-.nv-loading p {
-  color: #829bb5;
-  font-size: 12px;
-}
-
-@media (max-width: 1100px) {
-  .nv-module-grid {
-    grid-template-columns: repeat(2,minmax(0,1fr));
-  }
-}
-
-@media (max-width: 760px) {
-  .nv-app {
-    display: block;
-  }
-
-  .nv-sidebar {
-    display: none;
-    width: 100%;
-    min-width: 0;
-    min-height: auto;
-    padding: 17px;
-  }
-
-  .nv-sidebar.mobile-open {
-    display: flex;
-  }
-
-  .nv-sidebar-bottom {
-    display: none;
-  }
-
-  .nv-main {
-    padding: 0 15px 20px;
-  }
-
-  .nv-topbar {
-    min-height: 76px;
-    margin-bottom: 18px;
-  }
-
-  .nv-mobile-menu {
-    display: grid;
-    place-items: center;
-  }
-
-  .nv-top-title h2 {
-    font-size: 16px;
-  }
-
-  .nv-profile-info {
-    display: none;
-  }
-
-  .nv-logout {
-    padding: 9px;
-    font-size: 0;
-  }
-
-  .nv-logout svg {
-    width: 17px;
-    height: 17px;
-  }
-
-  .nv-welcome {
-    padding: 24px 20px;
-  }
-
-  .nv-module-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .nv-module-card {
-    min-height: 175px;
-  }
-
-  .nv-bottom-grid {
-    grid-template-columns: 1fr;
-  }
+@media(max-width:760px) {
+  .nv-app {display:block}
+  .nv-sidebar {display:none;width:100%;min-width:0;min-height:auto;padding:17px}
+  .nv-sidebar.mobile-open {display:flex}
+  .nv-sidebar-bottom {display:none}
+  .nv-main {padding:0 15px 20px}
+  .nv-topbar {min-height:76px;margin-bottom:18px}
+  .nv-mobile-menu {display:grid;place-items:center}
+  .nv-top-title h2 {font-size:16px}
+  .nv-profile-info {display:none}
+  .nv-logout {padding:9px;font-size:0}
+  .nv-logout svg {width:17px;height:17px}
+  .nv-welcome {padding:24px 20px}
+  .nv-quick-grid,.nv-module-grid,.nv-bottom-grid {grid-template-columns:1fr}
+  .nv-module-card {min-height:175px}
 }
 `;
 
 export default function App() {
   const [activeModule, setActiveModule] = useState<string | null>(null);
   const [activeConnectPage, setActiveConnectPage] = useState("clientes");
-
   const [session, setSession] = useState<Session | null>(null);
   const [verificando, setVerificando] = useState(true);
-
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
   const [verificandoAdmin, setVerificandoAdmin] = useState(true);
-
   const [companyRole, setCompanyRole] = useState<CompanyRole | null>(null);
   const [tecnico, setTecnico] = useState<TechnicianProfile | null>(null);
   const [verificandoPerfil, setVerificandoPerfil] = useState(true);
-
   const [modoDefinirSenha] = useState(conviteNaUrl);
   const [testando, setTestando] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -800,29 +255,23 @@ export default function App() {
   const primeiroNome = nomeCompleto.split(/\s+/)[0];
 
   const isGestor =
-    companyRole === "administrator" ||
-    companyRole === "supervisor";
+    companyRole === "administrator" || companyRole === "supervisor";
 
   const visibleModules = [
     ...modules,
     ...(isGestor ? [managementAlertsModule] : []),
     ...(isPlatformAdmin
-      ? [
-          {
-            id: "admin",
-            name: "NIVORA ADMIN",
-            description: "Administração geral da plataforma e cadastro de empresas.",
-            icon: ShieldCheck,
-            color: "blue"
-          }
-        ]
+      ? [{
+          id: "admin",
+          name: "NIVORA ADMIN",
+          description: "Administração geral da plataforma e cadastro de empresas.",
+          icon: ShieldCheck,
+          color: "blue"
+        }]
       : [])
   ];
 
-  const selected = visibleModules.find(
-    module => module.id === activeModule
-  );
-
+  const selected = visibleModules.find(module => module.id === activeModule);
   const SelectedIcon = selected?.icon || ClipboardList;
 
   useEffect(() => {
@@ -835,14 +284,13 @@ export default function App() {
 
     let ativo = true;
 
-    const {
-      data: { subscription }
-    } = database.auth.onAuthStateChange((_event, novaSessao) => {
-      if (ativo) {
-        setSession(novaSessao);
-        setVerificando(false);
-      }
-    });
+    const { data: { subscription } } =
+      database.auth.onAuthStateChange((_event, novaSessao) => {
+        if (ativo) {
+          setSession(novaSessao);
+          setVerificando(false);
+        }
+      });
 
     database.auth.getSession()
       .then(({ data }) => {
@@ -884,26 +332,16 @@ export default function App() {
           .maybeSingle();
 
         if (error) throw error;
-
-        if (ativo) {
-          setIsPlatformAdmin(Boolean(data));
-        }
+        if (ativo) setIsPlatformAdmin(Boolean(data));
       } catch {
-        if (ativo) {
-          setIsPlatformAdmin(false);
-        }
+        if (ativo) setIsPlatformAdmin(false);
       } finally {
-        if (ativo) {
-          setVerificandoAdmin(false);
-        }
+        if (ativo) setVerificandoAdmin(false);
       }
     }
 
     void verificarAdministrador();
-
-    return () => {
-      ativo = false;
-    };
+    return () => { ativo = false; };
   }, [session?.user.id]);
 
   useEffect(() => {
@@ -945,7 +383,6 @@ export default function App() {
             setCompanyRole(cadastroCliente ? "client" : null);
             setTecnico(null);
           }
-
           return;
         }
 
@@ -977,11 +414,9 @@ export default function App() {
             setCompanyRole(membro.role);
             setTecnico(null);
           }
-        } else {
-          if (ativo) {
-            setCompanyRole(null);
-            setTecnico(null);
-          }
+        } else if (ativo) {
+          setCompanyRole(null);
+          setTecnico(null);
         }
       } catch (error) {
         if (ativo) {
@@ -990,17 +425,12 @@ export default function App() {
           console.error(error);
         }
       } finally {
-        if (ativo) {
-          setVerificandoPerfil(false);
-        }
+        if (ativo) setVerificandoPerfil(false);
       }
     }
 
     void verificarPerfil();
-
-    return () => {
-      ativo = false;
-    };
+    return () => { ativo = false; };
   }, [session?.user.id]);
 
   useEffect(() => {
@@ -1009,9 +439,7 @@ export default function App() {
       verificandoPerfil ||
       companyRole === "technician" ||
       companyRole === "client"
-    ) {
-      return;
-    }
+    ) return;
 
     const chave = `nivora_active_module_${session.user.id}`;
     const paginaSalva = sessionStorage.getItem(chave);
@@ -1021,9 +449,7 @@ export default function App() {
       (paginaSalva === "admin" && isPlatformAdmin) ||
       (paginaSalva === "team-alerts" && isGestor);
 
-    setActiveModule(
-      paginaValida ? paginaSalva : "dashboard"
-    );
+    setActiveModule(paginaValida ? paginaSalva : "dashboard");
   }, [
     session?.user.id,
     isPlatformAdmin,
@@ -1039,12 +465,12 @@ export default function App() {
       !activeModule ||
       companyRole === "technician" ||
       companyRole === "client"
-    ) {
-      return;
-    }
+    ) return;
 
-    const chave = `nivora_active_module_${session.user.id}`;
-    sessionStorage.setItem(chave, activeModule);
+    sessionStorage.setItem(
+      `nivora_active_module_${session.user.id}`,
+      activeModule
+    );
   }, [
     activeModule,
     session?.user.id,
@@ -1112,6 +538,16 @@ export default function App() {
     setMobileMenuOpen(false);
   }
 
+  function abrirClientes() {
+    setActiveConnectPage("clientes");
+    abrirModulo("connect");
+  }
+
+  function abrirElevadores() {
+    setActiveConnectPage("elevadores");
+    abrirModulo("connect");
+  }
+
   function telaCarregamento(mensagem: string) {
     return (
       <>
@@ -1130,10 +566,7 @@ export default function App() {
   }
 
   if (modoDefinirSenha) {
-    if (verificando) {
-      return telaCarregamento("Validando convite...");
-    }
-
+    if (verificando) return telaCarregamento("Validando convite...");
     return <DefinirSenha onConcluido={concluirDefinicaoSenha} />;
   }
 
@@ -1151,17 +584,10 @@ export default function App() {
     return telaCarregamento("Verificando acesso...");
   }
 
-  if (!session) {
-    return <Login />;
-  }
+  if (!session) return <Login />;
 
   if (companyRole === "client") {
-    return (
-      <PainelCliente
-        session={session}
-        onSair={sair}
-      />
-    );
+    return <PainelCliente session={session} onSair={sair} />;
   }
 
   if (companyRole === "technician") {
@@ -1176,10 +602,7 @@ export default function App() {
                 Não foi possível localizar o cadastro de técnico
                 vinculado a esta conta.
               </p>
-              <button
-                className="nv-test-button"
-                onClick={() => void sair()}
-              >
+              <button className="nv-test-button" onClick={() => void sair()}>
                 Sair
               </button>
             </div>
@@ -1219,9 +642,7 @@ export default function App() {
             className={`nv-nav ${activeModule === "dashboard" ? "active" : ""}`}
             onClick={() => abrirModulo("dashboard")}
           >
-            <span className="nv-nav-icon">
-              <LayoutDashboard size={19} />
-            </span>
+            <span className="nv-nav-icon"><LayoutDashboard size={19} /></span>
             Visão geral
           </button>
 
@@ -1238,9 +659,7 @@ export default function App() {
                 className={`nv-nav ${activeModule === module.id ? "active" : ""}`}
                 onClick={() => abrirModulo(module.id)}
               >
-                <span className="nv-nav-icon">
-                  <Icon size={19} />
-                </span>
+                <span className="nv-nav-icon"><Icon size={19} /></span>
                 {module.name}
               </button>
             );
@@ -1248,16 +667,8 @@ export default function App() {
 
           <div className="nv-sidebar-bottom">
             <div className="nv-sidebar-note">
-              <strong>
-                <Zap
-                  size={12}
-                  style={{ display: "inline", verticalAlign: "middle" }}
-                />{" "}
-                NIVORA PLATFORM
-              </strong>
-              <span>
-                Gestão técnica, organização e histórico em um só lugar.
-              </span>
+              <strong><Zap size={12} style={{ display: "inline", verticalAlign: "middle" }} /> NIVORA PLATFORM</strong>
+              <span>Gestão técnica, organização e histórico em um só lugar.</span>
             </div>
           </div>
         </aside>
@@ -1275,9 +686,7 @@ export default function App() {
 
               <div>
                 <span className="nv-eyebrow">PLATAFORMA DE GESTÃO</span>
-                <h2>
-                  {selected ? selected.name : "Visão geral"}
-                </h2>
+                <h2>{selected ? selected.name : "Visão geral"}</h2>
               </div>
             </div>
 
@@ -1342,28 +751,61 @@ export default function App() {
                 </div>
               </div>
 
-              {activeConnectPage === "clientes" ? (
-                <Clientes />
-              ) : (
-                <Elevadores />
-              )}
+              {activeConnectPage === "clientes" ? <Clientes /> : <Elevadores />}
             </>
           ) : activeModule === "tech" ? (
             <Tech />
           ) : activeModule === "dashboard" ? (
             <>
               <section className="nv-welcome">
-                <span className="nv-welcome-label">
-                  SEJA BEM-VINDO AO NIVORA
-                </span>
-
+                <span className="nv-welcome-label">CENTRAL DE OPERAÇÕES</span>
                 <h1>A memória técnica de cada elevador.</h1>
-
                 <p>
                   Organize informações, acompanhe manutenções e preserve
                   o histórico técnico de cada equipamento em uma única plataforma.
                 </p>
+                <div className="nv-welcome-user">
+                  <Activity size={14} />
+                  Bem-vindo(a), {primeiroNome}
+                </div>
               </section>
+
+              <div className="nv-section-heading">
+                <h3>Atalhos rápidos</h3>
+                <span>Acesse as atividades principais</span>
+              </div>
+
+              <div className="nv-quick-grid">
+                <button className="nv-quick" onClick={abrirClientes}>
+                  <span className="nv-quick-icon"><Plus size={19} /></span>
+                  <span>
+                    <strong>Cadastrar cliente</strong>
+                    <small>Adicionar um novo cliente</small>
+                  </span>
+                  <ChevronRight className="nv-quick-arrow" size={17} />
+                </button>
+
+                <button className="nv-quick" onClick={abrirElevadores}>
+                  <span className="nv-quick-icon"><Building2 size={19} /></span>
+                  <span>
+                    <strong>Consultar elevadores</strong>
+                    <small>Acessar equipamentos cadastrados</small>
+                  </span>
+                  <ChevronRight className="nv-quick-arrow" size={17} />
+                </button>
+
+                <button
+                  className="nv-quick"
+                  onClick={() => abrirModulo("tech")}
+                >
+                  <span className="nv-quick-icon"><Wrench size={19} /></span>
+                  <span>
+                    <strong>Gestão técnica</strong>
+                    <small>Equipe e planejamento</small>
+                  </span>
+                  <ChevronRight className="nv-quick-arrow" size={17} />
+                </button>
+              </div>
 
               <div className="nv-section-heading">
                 <h3>Seus módulos</h3>
@@ -1383,10 +825,8 @@ export default function App() {
                       <div className={`nv-module-icon ${module.color}`}>
                         <Icon size={22} />
                       </div>
-
                       <h4>{module.name}</h4>
                       <p>{module.description}</p>
-
                       <span className="nv-module-link">
                         Acessar módulo <ArrowRight size={14} />
                       </span>
@@ -1398,12 +838,9 @@ export default function App() {
               <div className="nv-bottom-grid">
                 <div className="nv-panel">
                   <h3>
-                    <span style={{ color: "#58cafa" }}>
-                      <Server size={18} />
-                    </span>
+                    <span style={{ color: "#58cafa" }}><Server size={18} /></span>
                     Conexão da plataforma
                   </h3>
-
                   <p>
                     Verifique a comunicação entre o NIVORA e o banco de dados.
                     Este teste não cria nem modifica registros.
@@ -1419,15 +856,9 @@ export default function App() {
                   </button>
 
                   {resultado && (
-                    <div
-                      className={`nv-result ${
-                        resultado.conectado ? "success" : "error"
-                      }`}
-                    >
+                    <div className={`nv-result ${resultado.conectado ? "success" : "error"}`}>
                       <strong>
-                        {resultado.conectado
-                          ? "Conexão confirmada"
-                          : "Falha no teste"}
+                        {resultado.conectado ? "Conexão confirmada" : "Falha no teste"}
                       </strong>
                       <p>{resultado.mensagem}</p>
                     </div>
@@ -1470,20 +901,12 @@ export default function App() {
             </>
           ) : (
             <div className="nv-empty">
-              <div className="nv-empty-icon">
-                <SelectedIcon size={36} />
-              </div>
-
+              <div className="nv-empty-icon"><SelectedIcon size={36} /></div>
               <h3>{selected?.name || "Módulo não encontrado"}</h3>
-
               <p>
-                {selected?.description ||
-                  "Selecione uma área no menu para continuar."}
+                {selected?.description || "Selecione uma área no menu para continuar."}
               </p>
-
-              <span className="nv-eyebrow">
-                MÓDULO EM DESENVOLVIMENTO
-              </span>
+              <span className="nv-eyebrow">MÓDULO EM DESENVOLVIMENTO</span>
             </div>
           )}
 
