@@ -21,7 +21,6 @@ import {
   Wrench,
   ShieldCheck,
   UserRound,
-  Clock,
   CircleCheck,
   RefreshCw,
   LogOut
@@ -94,6 +93,7 @@ type TechnicianPresence = {
 
 function conviteNaUrl() {
   const parametros = new URLSearchParams(window.location.search);
+
   const hash = new URLSearchParams(
     window.location.hash.replace(/^#/, "")
   );
@@ -124,7 +124,7 @@ function PainelTecnico({
 }: {
   session: Session;
   tecnico: TechnicianProfile;
-  onSair: () => void;
+  onSair: () => Promise<void>;
 }) {
   const [presenca, setPresenca] =
     useState<TechnicianPresence | null>(null);
@@ -136,7 +136,14 @@ function PainelTecnico({
 
   async function carregarPresenca() {
     const db = database;
-    if (!db) return;
+
+    if (!db) {
+      setErro("Supabase não configurado.");
+      setCarregando(false);
+      return;
+    }
+
+    setErro("");
 
     try {
       const { data, error } = await db
@@ -148,38 +155,51 @@ function PainelTecnico({
 
       if (error) throw error;
 
-      if (data) {
-        setPresenca(data as TechnicianPresence);
-        return;
-      }
-
       const agora = new Date().toISOString();
 
-      const novaPresenca = {
-        company_id: tecnico.company_id,
-        technician_id: tecnico.id,
-        is_online: true,
-        availability: "available",
-        last_seen_at: agora,
-        availability_updated_at: agora,
-        active_order_id: null,
-        location_permission: false
-      };
+      if (data) {
+        const { data: atualizada, error: erroAtualizacao } =
+          await db
+            .from("technician_presence")
+            .update({
+              is_online: true,
+              last_seen_at: agora
+            })
+            .eq("technician_id", tecnico.id)
+            .eq("company_id", tecnico.company_id)
+            .select("*")
+            .single();
 
-      const { data: criada, error: erroCriacao } = await db
-        .from("technician_presence")
-        .insert(novaPresenca)
-        .select("*")
-        .single();
+        if (erroAtualizacao) throw erroAtualizacao;
 
-      if (erroCriacao) throw erroCriacao;
+        setPresenca(atualizada as TechnicianPresence);
+      } else {
+        const novaPresenca = {
+          company_id: tecnico.company_id,
+          technician_id: tecnico.id,
+          is_online: true,
+          availability: "available",
+          last_seen_at: agora,
+          availability_updated_at: agora,
+          active_order_id: null,
+          location_permission: false
+        };
 
-      setPresenca(criada as TechnicianPresence);
+        const { data: criada, error: erroCriacao } = await db
+          .from("technician_presence")
+          .insert(novaPresenca)
+          .select("*")
+          .single();
+
+        if (erroCriacao) throw erroCriacao;
+
+        setPresenca(criada as TechnicianPresence);
+      }
     } catch (error) {
       setErro(
         error instanceof Error
           ? error.message
-          : "Não foi possível carregar sua presença."
+          : "Não foi possível registrar sua presença."
       );
     } finally {
       setCarregando(false);
@@ -188,6 +208,7 @@ function PainelTecnico({
 
   async function atualizarAtividade() {
     const db = database;
+
     if (!db || !presenca) return;
 
     const agora = new Date().toISOString();
@@ -203,7 +224,12 @@ function PainelTecnico({
       .select("*")
       .single();
 
-    if (!error && data) {
+    if (error) {
+      setErro(error.message);
+      return;
+    }
+
+    if (data) {
       setPresenca(data as TechnicianPresence);
     }
   }
@@ -212,6 +238,7 @@ function PainelTecnico({
     disponibilidade: TechnicianAvailability
   ) {
     const db = database;
+
     if (!db || !presenca) return;
 
     if (disponibilidade === "busy") {
@@ -244,7 +271,7 @@ function PainelTecnico({
       if (error) throw error;
 
       setPresenca(data as TechnicianPresence);
-      setMensagem("Disponibilidade atualizada.");
+      setMensagem("Disponibilidade atualizada com sucesso.");
     } catch (error) {
       setErro(
         error instanceof Error
@@ -254,24 +281,6 @@ function PainelTecnico({
     } finally {
       setSalvando(false);
     }
-  }
-
-  async function sair() {
-    const db = database;
-    if (!db) return;
-
-    if (presenca) {
-      await db
-        .from("technician_presence")
-        .update({
-          is_online: false,
-          last_seen_at: new Date().toISOString()
-        })
-        .eq("technician_id", tecnico.id)
-        .eq("company_id", tecnico.company_id);
-    }
-
-    onSair();
   }
 
   useEffect(() => {
@@ -287,6 +296,29 @@ function PainelTecnico({
 
     return () => window.clearInterval(intervalo);
   }, [presenca?.id, tecnico.id]);
+
+  async function sair() {
+    const db = database;
+
+    if (db && presenca) {
+      const { error } = await db
+        .from("technician_presence")
+        .update({
+          is_online: false,
+          last_seen_at: new Date().toISOString()
+        })
+        .eq("technician_id", tecnico.id)
+        .eq("company_id", tecnico.company_id);
+
+      if (error) {
+        setErro(
+          "Não foi possível atualizar a presença antes de sair. A sessão será encerrada mesmo assim."
+        );
+      }
+    }
+
+    await onSair();
+  }
 
   const disponibilidadeTexto =
     presenca?.availability === "available"
@@ -308,11 +340,13 @@ function PainelTecnico({
 
           <div className="user-profile">
             <UserRound size={28} />
+
             <div>
               <strong>{tecnico.name}</strong>
               <small>{session.user.email}</small>
             </div>
-            <button className="nav-button" onClick={sair}>
+
+            <button className="nav-button" onClick={() => void sair()}>
               <LogOut size={16} />
               Sair
             </button>
@@ -321,7 +355,9 @@ function PainelTecnico({
 
         <div className="welcome">
           <span>PAINEL DO TÉCNICO</span>
+
           <h2>Olá, {tecnico.name.split(" ")[0]}!</h2>
+
           <p>
             Acompanhe sua disponibilidade e sua atividade
             na plataforma NIVORA.
@@ -344,10 +380,7 @@ function PainelTecnico({
 
         <div className="card">
           {carregando ? (
-            <p>
-              <RefreshCw size={18} />
-              Carregando presença...
-            </p>
+            <p>Carregando presença...</p>
           ) : (
             <>
               <p>
@@ -355,6 +388,7 @@ function PainelTecnico({
                   size={19}
                   color={presenca?.is_online ? "#16a34a" : "#808080"}
                 />
+
                 <strong>
                   {presenca?.is_online
                     ? "Conectado"
@@ -372,7 +406,7 @@ function PainelTecnico({
               </p>
 
               <p>
-                E-mail da conta: {session.user.email}
+                Conta: {session.user.email}
               </p>
 
               <button
@@ -430,6 +464,7 @@ function PainelTecnico({
 
         <div className="card">
           <UserRound size={28} />
+
           <p><strong>{tecnico.name}</strong></p>
           <p>{session.user.email}</p>
           <p>Perfil: Técnico</p>
@@ -446,9 +481,10 @@ function PainelTecnico({
 export default function App() {
   const [activeModule, setActiveModule] = useState<string | null>(null);
   const [activeConnectPage, setActiveConnectPage] = useState("clientes");
-  const [session, setSession] = useState<Session | null>(null);
 
+  const [session, setSession] = useState<Session | null>(null);
   const [verificando, setVerificando] = useState(true);
+
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
   const [verificandoAdmin, setVerificandoAdmin] = useState(true);
 
@@ -459,6 +495,7 @@ export default function App() {
   const [modoDefinirSenha, setModoDefinirSenha] = useState(conviteNaUrl);
 
   const [testando, setTestando] = useState(false);
+
   const [resultado, setResultado] = useState<{
     conectado: boolean;
     mensagem: string;
@@ -741,14 +778,19 @@ export default function App() {
     verificando ||
     verificandoPerfil ||
     verificandoAdmin ||
-    (session !== null && activeModule === null && companyRole !== "technician")
+    (
+      session !== null &&
+      activeModule === null &&
+      companyRole !== "technician"
+    )
   ) {
     return (
       <main className="app">
         <div className="module-page">
           <Database size={38} />
           <h2>NIVORA</h2>
-          <p>Verificando acesso...</p        </div>
+          <p>Verificando acesso...</p>
+        </div>
       </main>
     );
   }
@@ -767,7 +809,8 @@ export default function App() {
               Não foi possível localizar o cadastro de técnico
               vinculado a esta conta.
             </p>
-            <button className="nav-button" onClick={sair}>
+
+            <button className="nav-button" onClick={() => void sair()}>
               Sair
             </button>
           </div>
@@ -840,6 +883,7 @@ export default function App() {
         <header className="topbar">
           <div>
             <span className="eyebrow">PLATAFORMA DE GESTÃO</span>
+
             <h2>
               {selected ? selected.name : "Visão geral"}
             </h2>
@@ -847,15 +891,20 @@ export default function App() {
 
           <div className="user-profile">
             <span>NV</span>
+
             <div>
               <strong>Usuário conectado</strong>
               <small>{session.user.email}</small>
               <small>
-                Perfil: {companyRole || (isPlatformAdmin ? "Administrador da plataforma" : "Usuário")}
+                Perfil:{" "}
+                {companyRole ||
+                  (isPlatformAdmin
+                    ? "Administrador da plataforma"
+                    : "Usuário")}
               </small>
             </div>
 
-            <button className="nav-button" onClick={sair}>
+            <button className="nav-button" onClick={() => void sair()}>
               Sair
             </button>
           </div>
@@ -914,7 +963,9 @@ export default function App() {
           <>
             <div className="welcome">
               <span>SEJA BEM-VINDO AO NIVORA</span>
+
               <h2>Gestão inteligente de elevadores.</h2>
+
               <p>
                 Uma plataforma para organizar informações,
                 acompanhar manutenções e preservar o histórico
@@ -986,8 +1037,11 @@ export default function App() {
                     onClick={() => setActiveModule(module.id)}
                   >
                     <Icon size={28} />
+
                     <h3>{module.name}</h3>
+
                     <p>{module.description}</p>
+
                     <span>
                       Acessar módulo <ArrowRight size={16} />
                     </span>
@@ -999,8 +1053,10 @@ export default function App() {
         ) : (
           <div className="module-page">
             <ClipboardList size={38} />
+
             <h2>{selected?.name}</h2>
             <p>{selected?.description}</p>
+
             <span className="development-status">
               Módulo em desenvolvimento
             </span>
