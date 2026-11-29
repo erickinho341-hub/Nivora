@@ -1,4 +1,8 @@
+
+import type { TechnicianPresence } from "./nivora";
+
 const PREFIX = "nivora";
+const PRESENCE_COLLECTION = "presenca_tecnicos";
 
 function getKey(collection: string, companyId: string) {
   return `${PREFIX}:${companyId}:${collection}`;
@@ -77,5 +81,47 @@ export function removeItem(
     collection,
     companyId,
     current.filter(item => item.id !== id)
+  );
+}
+
+export function getTechnicianPresence(
+  companyId: string
+): TechnicianPresence[] {
+  return getCollection<TechnicianPresence>(
+    PRESENCE_COLLECTION,
+    companyId
+  );
+}
+
+export function saveTechnicianPresence(
+  companyId: string,
+  presence: TechnicianPresence
+): TechnicianPresence[] {
+  const current = getTechnicianPresence(companyId);
+  const exists = current.some(item => item.id === presence.id);
+
+  const updated = exists
+    ? current.map(item =>
+        item.id === presence.id ? presence : item
+      )
+    : [...current, presence];
+
+  saveCollection(
+    PRESENCE_COLLECTION,
+    companyId,
+    updated
+  );
+
+  return updated;
+}
+
+export function addTechnicianPresence(
+  companyId: string,
+  presence: TechnicianPresence
+): TechnicianPresence[] {
+  return addItem<TechnicianPresence>(
+    PRESENCE_COLLECTION,
+    companyId,
+    presence
   );
 }
