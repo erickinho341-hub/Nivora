@@ -31,7 +31,7 @@ export default function Login() {
 
     try {
       const { error } = await database.auth.signInWithPassword({
-        email,
+        email: email.trim(),
         password: senha
       });
 
@@ -56,7 +56,7 @@ export default function Login() {
     }
 
     if (!email.trim()) {
-      setErro("Informe seu e-mail para recuperar a senha.");
+      setErro("Informe seu e-mail.");
       return;
     }
 
@@ -71,14 +71,18 @@ export default function Login() {
       );
 
       if (error) {
-        setErro("Não foi possível enviar o link. Confira o e-mail e tente novamente.");
+        setErro(`Erro do Supabase: ${error.message}`);
       } else {
         setMensagem(
-          "Se o e-mail estiver cadastrado, você receberá um link para redefinir sua senha. Confira também a caixa de spam."
+          "Se este e-mail possuir uma conta cadastrada no NIVORA, enviaremos um link de recuperação. Confira também a caixa de spam."
         );
       }
-    } catch {
-      setErro("Não foi possível conectar ao servidor.");
+    } catch (error) {
+      setErro(
+        error instanceof Error
+          ? `Erro: ${error.message}`
+          : "Não foi possível conectar ao servidor."
+      );
     } finally {
       setCarregando(false);
     }
@@ -110,11 +114,11 @@ export default function Login() {
             <h2>Recuperar senha</h2>
 
             <p className="login-description">
-              Informe seu e-mail para receber o link de redefinição de senha.
+              Informe o e-mail utilizado no cadastro da sua conta NIVORA.
             </p>
 
             <form onSubmit={recuperarSenha}>
-              <label htmlFor="email">E-mail</label>
+              <label htmlFor="email">E-mail cadastrado</label>
 
               <div className="login-input">
                 <Mail size={18} />
@@ -124,6 +128,7 @@ export default function Login() {
                   value={email}
                   onChange={event => setEmail(event.target.value)}
                   placeholder="seu@email.com"
+                  autoComplete="email"
                   required
                 />
               </div>
@@ -133,7 +138,9 @@ export default function Login() {
               {mensagem && <p>{mensagem}</p>}
 
               <button type="submit" disabled={carregando}>
-                {carregando ? "Enviando..." : "Enviar link de recuperação"}
+                {carregando
+                  ? "Enviando..."
+                  : "Enviar link de recuperação"}
               </button>
             </form>
 
@@ -165,6 +172,7 @@ export default function Login() {
                   value={email}
                   onChange={event => setEmail(event.target.value)}
                   placeholder="seu@email.com"
+                  autoComplete="email"
                   required
                 />
               </div>
@@ -179,6 +187,7 @@ export default function Login() {
                   value={senha}
                   onChange={event => setSenha(event.target.value)}
                   placeholder="Sua senha"
+                  autoComplete="current-password"
                   required
                 />
               </div>
