@@ -1,8 +1,11 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import type { Session } from "@supabase/supabase-js";
+
+import Login from "./pages/Login";
 import Clientes from "./pages/Clientes";
 import Tecnicos from "./pages/Tecnicos";
-import { testarConexao } from "./lib/database";
+import { database, testarConexao } from "./lib/database";
 
 import {
   Database,
@@ -56,15 +59,48 @@ const modules = [
 
 export default function App() {
   const [activeModule, setActiveModule] = useState("dashboard");
+  const [session, setSession] = useState<Session | null>(null);
+  const [verificando, setVerificando] = useState(true);
+
   const [testando, setTestando] = useState(false);
   const [resultado, setResultado] = useState<{
     conectado: boolean;
     mensagem: string;
   } | null>(null);
 
-  const selected = modules.find(
-    module => module.id === activeModule
-  );
+  useEffect(() => {
+    if (!database) {
+      setVerificando(false);
+      return;
+    }
+
+    let ativo = true;
+
+    const { data: { subscription } } =
+      database.auth.onAuthStateChange((_event, novaSessao) => {
+        if (ativo) {
+          setSession(novaSessao);
+          setVerificando(false);
+        }
+      });
+
+    database.auth.getSession().then(({ data }) => {
+      if (ativo) {
+        setSession(data.session);
+        setVerificando(false);
+      }
+    }).catch(() => {
+      if (ativo) {
+        setSession(null);
+        setVerificando(false);
+      }
+    });
+
+    return () => {
+      ativo = false;
+      subscription.unsubscribe();
+    };
+  }, []);
 
   async function verificarSupabase() {
     setTestando(true);
@@ -82,6 +118,36 @@ export default function App() {
       setTestando(false);
     }
   }
+
+  async function sair() {
+    if (!database) return;
+
+    const { error } = await database.auth.signOut();
+
+    if (error) {
+      alert("Não foi possível encerrar a sessão.");
+    }
+  }
+
+  if (verificando) {
+    return (
+      <main className="app">
+        <div className="module-page">
+          <Database size={38} />
+          <h2>NIVORA</h2>
+          <p>Verificando acesso...</p>
+        </div>
+      </main>
+    );
+  }
+
+  if (!session) {
+    return <Login />;
+  }
+
+  const selected = modules.find(
+    module => module.id === activeModule
+  );
 
   return (
     <main className="app">
@@ -131,9 +197,13 @@ export default function App() {
           <div className="user-profile">
             <span>NV</span>
             <div>
-              <strong>Administrador</strong>
-              <small>Ambiente de demonstração</small>
+              <strong>Usuário conectado</strong>
+              <small>{session.user.email}</small>
             </div>
+
+            <button className="nav-button" onClick={sair}>
+              Sair
+            </button>
           </div>
         </header>
 
