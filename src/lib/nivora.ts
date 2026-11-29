@@ -77,3 +77,19 @@ export interface MaintenanceOrder {
   urgency: "P1" | "P2" | "P3" | "P4";
   scheduledAt: string | null;
 }
+export type TechnicianAvailability =
+  | "available"
+  | "unavailable"
+  | "busy";
+
+export interface TechnicianPresence {
+  id: string;
+  companyId: string;
+  technicianId: string;
+  isOnline: boolean;
+  availability: TechnicianAvailability;
+  lastSeenAt: string | null;
+  availabilityUpdatedAt: string | null;
+  activeOrderId: string | null;
+  locationPermission: boolean;
+}
