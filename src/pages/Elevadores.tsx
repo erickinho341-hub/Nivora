@@ -1,7 +1,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
-
 import { database } from "../lib/database";
 
 import {
@@ -178,10 +177,11 @@ export default function Elevadores() {
 
   const [ocorrenciaAberta, setOcorrenciaAberta] =
     useState<Ocorrencia | null>(null);
+
   const [fotosDaOcorrencia, setFotosDaOcorrencia] =
     useState<FotoOcorrencia[]>([]);
-  const [carregandoFotos, setCarregandoFotos] = useState(false);
 
+  const [carregandoFotos, setCarregandoFotos] = useState(false);
   const [carregando, setCarregando] = useState(true);
   const [carregandoFicha, setCarregandoFicha] = useState(false);
   const [salvando, setSalvando] = useState(false);
@@ -190,17 +190,20 @@ export default function Elevadores() {
   const [erro, setErro] = useState("");
   const [mensagem, setMensagem] = useState("");
 
+  function nomeCliente(id: string) {
+    return clientes.find(cliente => cliente.id === id)?.name
+      || "Cliente não encontrado";
+  }
+
   const elevadoresFiltrados = useMemo(() => {
     const termo = normalizar(pesquisa);
 
     if (!termo) return elevadores;
 
     return elevadores.filter(elevador => {
-      const cliente = nomeCliente(elevador.client_id);
-
       const dados = [
         elevador.identification,
-        cliente,
+        nomeCliente(elevador.client_id),
         elevador.manufacturer || "",
         elevador.model || "",
         elevador.serial_number || ""
@@ -213,7 +216,9 @@ export default function Elevadores() {
   }, [elevadores, clientes, pesquisa]);
 
   async function carregarDados() {
-    if (!database) {
+    const db = database;
+
+    if (!db) {
       setErro("Banco de dados não configurado.");
       setCarregando(false);
       return;
@@ -226,14 +231,14 @@ export default function Elevadores() {
       const {
         data: { user },
         error: userError
-      } = await database.auth.getUser();
+      } = await db.auth.getUser();
 
       if (userError || !user) {
         throw new Error("Usuário não autenticado.");
       }
 
       const { data: vinculo, error: vinculoError } =
-        await database
+        await db
           .from("company_members")
           .select("company_id")
           .eq("user_id", user.id)
@@ -250,7 +255,7 @@ export default function Elevadores() {
       setCompanyId(vinculo.company_id);
 
       const { data: clientesData, error: clientesError } =
-        await database
+        await db
           .from("clients")
           .select("id, name")
           .eq("company_id", vinculo.company_id)
@@ -261,7 +266,7 @@ export default function Elevadores() {
       setClientes((clientesData || []) as Cliente[]);
 
       const { data: elevadoresData, error: elevadoresError } =
-        await database
+        await db
           .from("elevators")
           .select(
             "id, client_id, identification, elevator_type, manufacturer, model, serial_number, status"
@@ -288,7 +293,9 @@ export default function Elevadores() {
   }, []);
 
   async function abrirFicha(elevador: Elevador) {
-    if (!database || !companyId) return;
+    const db = database;
+
+    if (!db || !companyId) return;
 
     setElevadorSelecionado(elevador);
     setOcorrencias([]);
@@ -300,14 +307,14 @@ export default function Elevadores() {
 
     try {
       const [eventosResult, ordensResult] = await Promise.all([
-        database
+        db
           .from("technical_events")
           .select("id, event_type, description, created_at")
           .eq("company_id", companyId)
           .eq("elevator_id", elevador.id)
           .order("created_at", { ascending: false }),
 
-        database
+        db
           .from("maintenance_orders")
           .select(
             "id, technician_id, type, status, title, description, urgency, scheduled_at, created_at"
@@ -334,7 +341,9 @@ export default function Elevadores() {
   }
 
   async function abrirDetalhesOcorrencia(ocorrencia: Ocorrencia) {
-    if (!database || !companyId || !elevadorSelecionado) return;
+    const db = database;
+
+    if (!db || !companyId || !elevadorSelecionado) return;
 
     setOcorrenciaAberta(ocorrencia);
     setFotosDaOcorrencia([]);
@@ -345,7 +354,7 @@ export default function Elevadores() {
       const pasta =
         `${companyId}/${elevadorSelecionado.id}/${ocorrencia.id}`;
 
-      const { data, error } = await database.storage
+      const { data, error } = await db.storage
         .from(BUCKET_FOTOS)
         .list(pasta);
 
@@ -355,17 +364,12 @@ export default function Elevadores() {
         arquivo => arquivo.name && !arquivo.name.startsWith(".")
       );
 
-      if (arquivos.length === 0) {
-        setFotosDaOcorrencia([]);
-        return;
-      }
-
       const fotos = await Promise.all(
         arquivos.map(async arquivo => {
           const caminho = `${pasta}/${arquivo.name}`;
 
           const { data: urlData, error: urlError } =
-            await database.storage
+            await db.storage
               .from(BUCKET_FOTOS)
               .createSignedUrl(caminho, 3600);
 
@@ -395,7 +399,9 @@ export default function Elevadores() {
   ) {
     event.preventDefault();
 
-    if (!database || !companyId || !elevadorSelecionado) {
+    const db = database;
+
+    if (!db || !companyId || !elevadorSelecionado) {
       setErro("Não foi possível identificar o elevador.");
       return;
     }
@@ -429,7 +435,7 @@ export default function Elevadores() {
     setMensagem("");
 
     try {
-      const { data: evento, error } = await database
+      const { data: evento, error } = await db
         .from("technical_events")
         .insert({
           company_id: companyId,
@@ -447,15 +453,15 @@ export default function Elevadores() {
 
       for (let i = 0; i < fotosSelecionadas.length; i++) {
         const foto = fotosSelecionadas[i];
-
         const extensao = foto.name.split(".").pop() || "jpg";
+
         const nomeArquivo =
           `${Date.now()}-${i}.${extensao.replace(/[^a-zA-Z0-9]/g, "")}`;
 
         const caminho =
           `${companyId}/${elevadorSelecionado.id}/${evento.id}/${nomeArquivo}`;
 
-        const { error: uploadError } = await database.storage
+        const { error: uploadError } = await db.storage
           .from(BUCKET_FOTOS)
           .upload(caminho, foto, {
             contentType: foto.type,
@@ -496,7 +502,12 @@ export default function Elevadores() {
   }
 
   async function gerarPDF(ocorrencia: Ocorrencia) {
-    if (!elevadorSelecionado) return;
+    const db = database;
+
+    if (!db || !companyId || !elevadorSelecionado) {
+      setErro("Banco de dados ou elevador não disponível.");
+      return;
+    }
 
     const janela = window.open("", "_blank");
 
@@ -601,14 +612,10 @@ export default function Elevadores() {
     janela.document.close();
 
     try {
-      if (!database || !companyId) {
-        throw new Error("Banco de dados não disponível.");
-      }
-
       const pasta =
         `${companyId}/${elevadorSelecionado.id}/${ocorrencia.id}`;
 
-      const { data, error } = await database.storage
+      const { data, error } = await db.storage
         .from(BUCKET_FOTOS)
         .list(pasta);
 
@@ -621,7 +628,7 @@ export default function Elevadores() {
       const fotos = await Promise.all(
         arquivos.map(async arquivo => {
           const { data: urlData, error: urlError } =
-            await database.storage
+            await db.storage
               .from(BUCKET_FOTOS)
               .createSignedUrl(
                 `${pasta}/${arquivo.name}`,
@@ -656,7 +663,9 @@ export default function Elevadores() {
   async function cadastrarElevador(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (!database || !companyId) {
+    const db = database;
+
+    if (!db || !companyId) {
       setErro("Não foi possível identificar a empresa.");
       return;
     }
@@ -676,7 +685,7 @@ export default function Elevadores() {
     setMensagem("");
 
     try {
-      const { error } = await database
+      const { error } = await db
         .from("elevators")
         .insert({
           company_id: companyId,
@@ -713,11 +722,6 @@ export default function Elevadores() {
     }
   }
 
-  function nomeCliente(id: string) {
-    return clientes.find(cliente => cliente.id === id)?.name
-      || "Cliente não encontrado";
-  }
-
   if (elevadorSelecionado) {
     const elevador = elevadorSelecionado;
 
@@ -738,7 +742,9 @@ export default function Elevadores() {
           }}
         >
           <ArrowLeft size={18} />
-          {ocorrenciaAberta ? "Voltar ao histórico" : "Voltar aos elevadores"}
+          {ocorrenciaAberta
+            ? "Voltar ao histórico"
+            : "Voltar aos elevadores"}
         </button>
 
         <div className="card">
@@ -794,10 +800,16 @@ export default function Elevadores() {
               Detalhes da ocorrência
             </h3>
 
-            <p><strong>Tipo:</strong> {ocorrenciaAberta.event_type}</p>
-            <p><strong>Data:</strong> {formatarData(ocorrenciaAberta.created_at)}</p>
+            <p>
+              <strong>Tipo:</strong> {ocorrenciaAberta.event_type}
+            </p>
+
+            <p>
+              <strong>Data:</strong> {formatarData(ocorrenciaAberta.created_at)}
+            </p>
 
             <h4>Descrição</h4>
+
             <p style={{ whiteSpace: "pre-wrap" }}>
               {ocorrenciaAberta.description}
             </p>
@@ -867,6 +879,7 @@ export default function Elevadores() {
               >
                 <div>
                   <label>Tipo da ocorrência *</label>
+
                   <select
                     style={campoStyle}
                     value={tipoOcorrencia}
@@ -885,6 +898,7 @@ export default function Elevadores() {
 
                 <div>
                   <label>Descrição da ocorrência *</label>
+
                   <textarea
                     style={{
                       ...campoStyle,
@@ -947,7 +961,9 @@ export default function Elevadores() {
             </div>
 
             {carregandoFicha ? (
-              <div className="card">Carregando histórico técnico...</div>
+              <div className="card">
+                Carregando histórico técnico...
+              </div>
             ) : (
               <>
                 <div className="card">
@@ -957,7 +973,9 @@ export default function Elevadores() {
                   </h3>
 
                   {ocorrencias.length === 0 ? (
-                    <p>Nenhuma ocorrência registrada para este elevador.</p>
+                    <p>
+                      Nenhuma ocorrência registrada para este elevador.
+                    </p>
                   ) : (
                     <>
                       <p>Total de ocorrências: {ocorrencias.length}</p>
@@ -967,11 +985,16 @@ export default function Elevadores() {
                           className="card"
                           key={ocorrencia.id}
                           style={{ cursor: "pointer" }}
-                          onClick={() => abrirDetalhesOcorrencia(ocorrencia)}
+                          onClick={() =>
+                            abrirDetalhesOcorrencia(ocorrencia)
+                          }
                         >
                           <strong>{ocorrencia.event_type}</strong>
                           <p>{ocorrencia.description}</p>
-                          <small>{formatarData(ocorrencia.created_at)}</small>
+
+                          <small>
+                            {formatarData(ocorrencia.created_at)}
+                          </small>
 
                           <p style={{
                             color: "#2563eb",
@@ -1007,7 +1030,9 @@ export default function Elevadores() {
                           <p>Situação: {nomeStatus(ordem.status)}</p>
                           <p>Urgência: {ordem.urgency}</p>
 
-                          {ordem.description && <p>{ordem.description}</p>}
+                          {ordem.description && (
+                            <p>{ordem.description}</p>
+                          )}
 
                           {ordem.technician_id && (
                             <p>
@@ -1092,6 +1117,7 @@ export default function Elevadores() {
           >
             <div>
               <label>Cliente responsável *</label>
+
               <select
                 style={campoStyle}
                 value={clienteId}
@@ -1099,6 +1125,7 @@ export default function Elevadores() {
                 required
               >
                 <option value="">Selecione um cliente</option>
+
                 {clientes.map(cliente => (
                   <option key={cliente.id} value={cliente.id}>
                     {cliente.name}
@@ -1109,6 +1136,7 @@ export default function Elevadores() {
 
             <div>
               <label>Identificação do elevador *</label>
+
               <input
                 style={campoStyle}
                 value={identificacao}
@@ -1120,6 +1148,7 @@ export default function Elevadores() {
 
             <div>
               <label>Tipo de elevador</label>
+
               <select
                 style={campoStyle}
                 value={tipo}
@@ -1132,6 +1161,7 @@ export default function Elevadores() {
 
             <div>
               <label>Fabricante</label>
+
               <input
                 style={campoStyle}
                 value={fabricante}
@@ -1142,6 +1172,7 @@ export default function Elevadores() {
 
             <div>
               <label>Modelo</label>
+
               <input
                 style={campoStyle}
                 value={modelo}
@@ -1152,6 +1183,7 @@ export default function Elevadores() {
 
             <div>
               <label>Número de série</label>
+
               <input
                 style={campoStyle}
                 value={numeroSerie}
@@ -1162,6 +1194,7 @@ export default function Elevadores() {
 
             <div>
               <label>Estado atual</label>
+
               <select
                 style={campoStyle}
                 value={status}
