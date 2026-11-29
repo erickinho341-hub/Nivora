@@ -1,14 +1,17 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 
 import { database } from "../lib/database";
+
 import {
   Users,
   PlusCircle,
   RefreshCw,
   Building2,
-  Save
+  Save,
+  Search,
+  X
 } from "lucide-react";
 
 interface Cliente {
@@ -31,6 +34,14 @@ const campoStyle = {
   fontSize: "14px"
 };
 
+function normalizar(valor: string) {
+  return valor
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
 export default function Clientes() {
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [companyId, setCompanyId] = useState<string | null>(null);
@@ -42,10 +53,35 @@ export default function Clientes() {
   const [email, setEmail] = useState("");
   const [endereco, setEndereco] = useState("");
 
+  const [pesquisa, setPesquisa] = useState("");
+
   const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
   const [mensagem, setMensagem] = useState("");
+
+  const clientesFiltrados = useMemo(() => {
+    const termo = normalizar(pesquisa);
+
+    if (!termo) return clientes;
+
+    const termoDocumento = termo.replace(/\D/g, "");
+
+    return clientes.filter(cliente => {
+      const nomeCliente = normalizar(cliente.name);
+      const documentoCliente = normalizar(cliente.document || "");
+      const documentoNumerico = documentoCliente.replace(/\D/g, "");
+
+      return (
+        nomeCliente.includes(termo) ||
+        documentoCliente.includes(termo) ||
+        (
+          termoDocumento.length > 0 &&
+          documentoNumerico.includes(termoDocumento)
+        )
+      );
+    });
+  }, [clientes, pesquisa]);
 
   async function carregarClientes() {
     if (!database) {
@@ -170,7 +206,7 @@ export default function Clientes() {
       <h2>Cadastro de clientes</h2>
 
       <p>
-        Cadastre e consulte os clientes atendidos pela sua empresa.
+        Cadastre, pesquise e consulte os clientes atendidos pela sua empresa.
       </p>
 
       {erro && (
@@ -297,7 +333,8 @@ export default function Clientes() {
             display: "flex",
             justifyContent: "space-between",
             alignItems: "center",
-            gap: "12px"
+            gap: "12px",
+            flexWrap: "wrap"
           }}
         >
           <h3>
@@ -315,15 +352,61 @@ export default function Clientes() {
           </button>
         </div>
 
+        <div style={{ marginTop: "16px", position: "relative" }}>
+          <Search
+            size={19}
+            style={{
+              position: "absolute",
+              left: "12px",
+              top: "19px",
+              color: "#64748b"
+            }}
+          />
+
+          <input
+            style={{
+              ...campoStyle,
+              paddingLeft: "40px",
+              paddingRight: pesquisa ? "40px" : "12px"
+            }}
+            value={pesquisa}
+            onChange={event => setPesquisa(event.target.value)}
+            placeholder="Pesquisar por nome, CPF ou CNPJ..."
+          />
+
+          {pesquisa && (
+            <button
+              type="button"
+              aria-label="Limpar pesquisa"
+              onClick={() => setPesquisa("")}
+              style={{
+                position: "absolute",
+                right: "8px",
+                top: "12px",
+                border: "none",
+                background: "transparent",
+                cursor: "pointer",
+                padding: "8px"
+              }}
+            >
+              <X size={17} />
+            </button>
+          )}
+        </div>
+
         {carregando ? (
           <p>Carregando clientes...</p>
         ) : clientes.length === 0 ? (
           <p>Nenhum cliente cadastrado nesta empresa.</p>
+        ) : clientesFiltrados.length === 0 ? (
+          <p>Nenhum cliente encontrado para essa pesquisa.</p>
         ) : (
           <>
-            <p>Total de clientes: {clientes.length}</p>
+            <p>
+              Exibindo {clientesFiltrados.length} de {clientes.length} clientes
+            </p>
 
-            {clientes.map(cliente => (
+            {clientesFiltrados.map(cliente => (
               <div
                 className="card"
                 key={cliente.id}
