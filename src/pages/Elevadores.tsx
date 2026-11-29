@@ -63,6 +63,8 @@ interface FotoOcorrencia {
   url: string;
 }
 
+type PrioridadeOcorrencia = "P1" | "P2" | "P3" | "P4";
+
 const BUCKET_FOTOS = "nivora-ocorrencias";
 
 const campoStyle = {
@@ -113,6 +115,76 @@ function nomeStatus(valor: string) {
   return nomes[valor] || valor;
 }
 
+function classificarPrioridade(tipo: string): PrioridadeOcorrencia {
+  const tipoNormalizado = normalizar(tipo);
+
+  if (tipoNormalizado === "passageiro preso") {
+    return "P1";
+  }
+
+  if (
+    tipoNormalizado === "parada do elevador" ||
+    tipoNormalizado === "falta de energia"
+  ) {
+    return "P2";
+  }
+
+  if (
+    tipoNormalizado === "falha intermitente" ||
+    tipoNormalizado === "problema na porta" ||
+    tipoNormalizado === "problema de nivelamento"
+  ) {
+    return "P3";
+  }
+
+  return "P4";
+}
+
+function nomePrioridade(prioridade: PrioridadeOcorrencia) {
+  const nomes: Record<PrioridadeOcorrencia, string> = {
+    P1: "P1 – Emergência",
+    P2: "P2 – Alta",
+    P3: "P3 – Média",
+    P4: "P4 – Baixa"
+  };
+
+  return nomes[prioridade];
+}
+
+function corPrioridade(prioridade: PrioridadeOcorrencia) {
+  const cores: Record<
+    PrioridadeOcorrencia,
+    { background: string; color: string; border: string }
+  > = {
+    P1: {
+      background: "#fee2e2",
+      color: "#991b1b",
+      border: "#fca5a5"
+    },
+    P2: {
+      background: "#ffedd5",
+      color: "#9a3412",
+      border: "#fdba74"
+    },
+    P3: {
+      background: "#fef3c7",
+      color: "#92400e",
+      border: "#fcd34d"
+    },
+    P4: {
+      background: "#dbeafe",
+      color: "#1e40af",
+      border: "#93c5fd"
+    }
+  };
+
+  return cores[prioridade];
+}
+
+function nomePrioridadePorTipo(tipo: string) {
+  return nomePrioridade(classificarPrioridade(tipo));
+}
+
 function corStatus(valor: string) {
   if (valor === "operational" || valor === "completed") {
     return {
@@ -146,6 +218,28 @@ function escaparHTML(valor: string) {
 
     return entidades[caractere];
   });
+}
+
+function EtiquetaPrioridade({ tipo }: { tipo: string }) {
+  const prioridade = classificarPrioridade(tipo);
+  const cores = corPrioridade(prioridade);
+
+  return (
+    <span
+      style={{
+        display: "inline-block",
+        padding: "6px 11px",
+        borderRadius: "20px",
+        border: `1px solid ${cores.border}`,
+        background: cores.background,
+        color: cores.color,
+        fontSize: "13px",
+        fontWeight: 700
+      }}
+    >
+      {nomePrioridade(prioridade)}
+    </span>
+  );
 }
 
 export default function Elevadores() {
@@ -516,6 +610,9 @@ export default function Elevadores() {
       return;
     }
 
+    const prioridade = classificarPrioridade(ocorrencia.event_type);
+    const cores = corPrioridade(prioridade);
+
     janela.document.write(`
       <!DOCTYPE html>
       <html lang="pt-BR">
@@ -536,6 +633,15 @@ export default function Elevadores() {
             margin-top: 28px;
           }
           .linha { margin: 8px 0; }
+          .prioridade {
+            display: inline-block;
+            padding: 7px 12px;
+            border-radius: 20px;
+            border: 1px solid ${cores.border};
+            background: ${cores.background};
+            color: ${cores.color};
+            font-weight: bold;
+          }
           .descricao {
             white-space: pre-wrap;
             border: 1px solid #ddd;
@@ -594,6 +700,9 @@ export default function Elevadores() {
         <h2>Dados da ocorrência</h2>
         <div class="linha"><strong>Tipo:</strong>
           ${escaparHTML(ocorrencia.event_type)}</div>
+        <div class="linha"><strong>Prioridade:</strong>
+          <span class="prioridade">${escaparHTML(nomePrioridade(prioridade))}</span>
+        </div>
         <div class="linha"><strong>Data:</strong>
           ${escaparHTML(formatarData(ocorrencia.created_at))}</div>
         <div class="descricao">${escaparHTML(ocorrencia.description)}</div>
@@ -603,6 +712,7 @@ export default function Elevadores() {
 
         <div class="rodape">
           Documento gerado pelo NIVORA.
+          <br />A prioridade é uma classificação organizacional e não substitui avaliação técnica ou atendimento de emergência.
           <br />Data de emissão: ${escaparHTML(new Date().toLocaleString("pt-BR"))}
         </div>
       </body>
@@ -805,6 +915,27 @@ export default function Elevadores() {
             </p>
 
             <p>
+              <strong>Prioridade:</strong>
+            </p>
+
+            <EtiquetaPrioridade tipo={ocorrenciaAberta.event_type} />
+
+            {classificarPrioridade(ocorrenciaAberta.event_type) === "P1" && (
+              <p style={{
+                marginTop: "12px",
+                padding: "12px",
+                borderRadius: "8px",
+                background: "#fee2e2",
+                color: "#991b1b",
+                fontWeight: 600
+              }}>
+                Emergência: acione imediatamente a equipe responsável
+                e os serviços de emergência quando necessário.
+                O registro no NIVORA não substitui o atendimento.
+              </p>
+            )}
+
+            <p>
               <strong>Data:</strong> {formatarData(ocorrenciaAberta.created_at)}
             </p>
 
@@ -896,6 +1027,38 @@ export default function Elevadores() {
                     <option value="Relato de passageiro">Relato de passageiro</option>
                     <option value="Outro">Outro</option>
                   </select>
+                </div>
+
+                <div>
+                  <label>Prioridade automática</label>
+
+                  <div style={{ marginTop: "8px" }}>
+                    <EtiquetaPrioridade tipo={tipoOcorrencia} />
+                  </div>
+
+                  <small style={{
+                    display: "block",
+                    marginTop: "8px",
+                    color: "#64748b"
+                  }}>
+                    A prioridade é sugerida conforme o tipo selecionado.
+                    Ela não substitui a avaliação da equipe responsável.
+                  </small>
+
+                  {classificarPrioridade(tipoOcorrencia) === "P1" && (
+                    <div style={{
+                      marginTop: "10px",
+                      padding: "12px",
+                      borderRadius: "8px",
+                      background: "#fee2e2",
+                      color: "#991b1b"
+                    }}>
+                      <strong>Emergência:</strong> acione imediatamente
+                      a equipe responsável e os serviços de emergência
+                      quando necessário. Não aguarde apenas o registro
+                      no aplicativo.
+                    </div>
+                  )}
                 </div>
 
                 <div>
@@ -992,6 +1155,11 @@ export default function Elevadores() {
                           }
                         >
                           <strong>{ocorrencia.event_type}</strong>
+
+                          <div style={{ marginTop: "8px" }}>
+                            <EtiquetaPrioridade tipo={ocorrencia.event_type} />
+                          </div>
+
                           <p>{ocorrencia.description}</p>
 
                           <small>
