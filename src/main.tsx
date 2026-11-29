@@ -1,14 +1,16 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
+import App from "./App";
+import "./styles.css";
 
-ReactDOM.createRoot(
-  document.getElementById("root")!
-).render(
-  <h1 style={{
-    color: "blue",
-    padding: "30px",
-    fontSize: "28px"
-  }}>
-    NIVORA — TESTE REACT
-  </h1>
+const root = document.getElementById("root");
+
+if (!root) {
+  throw new Error("Elemento root não encontrado.");
+}
+
+ReactDOM.createRoot(root).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>
 );
