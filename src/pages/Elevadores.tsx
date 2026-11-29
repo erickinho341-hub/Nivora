@@ -20,7 +20,8 @@ import {
   Camera,
   Image,
   Download,
-  Eye
+  Eye,
+  Trash2
 } from "lucide-react";
 
 interface Cliente {
@@ -46,6 +47,8 @@ interface Ocorrencia {
   event_type: string;
   description: string;
   priority: PrioridadeOcorrencia;
+  created_by: string | null;
+  created_by_name: string | null;
   created_at: string;
 }
 
@@ -67,6 +70,8 @@ interface FotoOcorrencia {
 }
 
 const BUCKET_FOTOS = "nivora-ocorrencias";
+const MAX_FOTOS = 5;
+const TAMANHO_MAXIMO = 5 * 1024 * 1024;
 
 const campoStyle = {
   width: "100%",
@@ -301,9 +306,7 @@ export default function Elevadores() {
         elevador.serial_number || ""
       ];
 
-      return dados.some(valor =>
-        normalizar(valor).includes(termo)
-      );
+      return dados.some(valor => normalizar(valor).includes(termo));
     });
   }, [elevadores, clientes, pesquisa]);
 
@@ -401,7 +404,9 @@ export default function Elevadores() {
       const [eventosResult, ordensResult] = await Promise.all([
         db
           .from("technical_events")
-          .select("id, event_type, description, priority, created_at")
+          .select(
+            "id, event_type, description, priority, created_by, created_by_name, created_at"
+          )
           .eq("company_id", companyId)
           .eq("elevator_id", elevador.id)
           .order("created_at", { ascending: false }),
@@ -423,7 +428,7 @@ export default function Elevadores() {
         (eventosResult.data || []).map(evento => ({
           ...evento,
           priority:
-            evento.priority as PrioridadeOcorrencia ||
+            (evento.priority as PrioridadeOcorrencia) ||
             classificarPrioridade(evento.event_type)
         })) as Ocorrencia[]
       );
@@ -494,6 +499,49 @@ export default function Elevadores() {
     }
   }
 
+  function adicionarFotos(arquivos: FileList | null) {
+    if (!arquivos) return;
+
+    const novasFotos = Array.from(arquivos);
+
+    const fotosValidas: File[] = [];
+    const avisos: string[] = [];
+
+    for (const foto of novasFotos) {
+      if (!foto.type.startsWith("image/")) {
+        avisos.push(`${foto.name}: arquivo não é uma imagem.`);
+        continue;
+      }
+
+      if (foto.size > TAMANHO_MAXIMO) {
+        avisos.push(`${foto.name}: ultrapassa o limite de 5 MB.`);
+        continue;
+      }
+
+      fotosValidas.push(foto);
+    }
+
+    setFotosSelecionadas(anteriores => {
+      const espacoDisponivel = MAX_FOTOS - anteriores.length;
+      const fotosParaAdicionar = fotosValidas.slice(0, espacoDisponivel);
+
+      if (fotosValidas.length > espacoDisponivel) {
+        avisos.push("O limite é de 5 fotos por ocorrência.");
+      }
+
+      return [...anteriores, ...fotosParaAdicionar];
+    });
+
+    setErro(avisos.length ? avisos.join(" ") : "");
+  }
+
+  function removerFoto(indice: number) {
+    setFotosSelecionadas(anteriores =>
+      anteriores.filter((_, i) => i !== indice)
+    );
+    setErro("");
+  }
+
   async function registrarOcorrencia(
     event: FormEvent<HTMLFormElement>
   ) {
@@ -511,30 +559,29 @@ export default function Elevadores() {
       return;
     }
 
-    if (fotosSelecionadas.length > 5) {
-      setErro("Selecione no máximo 5 fotos por ocorrência.");
-      return;
-    }
-
-    const tamanhoMaximo = 5 * 1024 * 1024;
-
-    for (const foto of fotosSelecionadas) {
-      if (!foto.type.startsWith("image/")) {
-        setErro("Todos os arquivos devem ser imagens.");
-        return;
-      }
-
-      if (foto.size > tamanhoMaximo) {
-        setErro("Cada foto deve ter no máximo 5 MB.");
-        return;
-      }
-    }
-
     setSalvandoOcorrencia(true);
     setErro("");
     setMensagem("");
 
     try {
+      const {
+        data: { user },
+        error: userError
+      } = await db.auth.getUser();
+
+      if (userError || !user) {
+        throw new Error("Não foi possível identificar o usuário.");
+      }
+
+      const metadata = user.user_metadata || {};
+
+      const nomeUsuario =
+        metadata.full_name ||
+        metadata.name ||
+        metadata.nome ||
+        user.email ||
+        "Usuário sem nome cadastrado";
+
       const prioridade = classificarPrioridade(tipoOcorrencia);
 
       const { data: evento, error } = await db
@@ -545,7 +592,9 @@ export default function Elevadores() {
           elevator_id: elevadorSelecionado.id,
           event_type: tipoOcorrencia,
           description: descricaoOcorrencia.trim(),
-          priority: prioridade
+          priority: prioridade,
+          created_by: user.id,
+          created_by_name: nomeUsuario
         })
         .select("id")
         .single();
@@ -714,6 +763,8 @@ export default function Elevadores() {
         <div class="linha"><strong>Prioridade:</strong>
           <span class="prioridade">${escaparHTML(nomePrioridade(prioridade))}</span>
         </div>
+        <div class="linha"><strong>Registrado por:</strong>
+          ${escaparHTML(ocorrencia.created_by_name || "Não identificado (registro antigo)")}</div>
         <div class="linha"><strong>Data:</strong>
           ${escaparHTML(formatarData(ocorrencia.created_at))}</div>
         <div class="descricao">${escaparHTML(ocorrencia.description)}</div>
@@ -931,6 +982,12 @@ export default function Elevadores() {
               prioridade={ocorrenciaAberta.priority}
             />
 
+            <p style={{ marginTop: "14px" }}>
+              <strong>Registrado por:</strong>{" "}
+              {ocorrenciaAberta.created_by_name ||
+                "Não identificado (registro antigo)"}
+            </p>
+
             {ocorrenciaAberta.priority === "P1" && (
               <p style={{
                 marginTop: "12px",
@@ -1102,25 +1159,80 @@ export default function Elevadores() {
                     accept="image/*"
                     multiple
                     style={campoStyle}
-                    onChange={event =>
-                      setFotosSelecionadas(
-                        Array.from(event.target.files || [])
-                      )
-                    }
+                    onChange={event => {
+                      adicionarFotos(event.target.files);
+                      event.target.value = "";
+                    }}
                   />
 
                   <small>
-                    Até 5 imagens, com limite de 5 MB por imagem.
+                    Você pode adicionar fotos em várias seleções.
+                    Limite de 5 imagens, com até 5 MB cada.
                   </small>
 
                   {fotosSelecionadas.length > 0 && (
-                    <div style={{ marginTop: "10px" }}>
-                      {fotosSelecionadas.map((foto, indice) => (
-                        <p key={`${foto.name}-${indice}`}>
-                          <Image size={15} />
-                          {foto.name}
-                        </p>
-                      ))}
+                    <div style={{ marginTop: "14px" }}>
+                      <strong>
+                        Fotos selecionadas ({fotosSelecionadas.length}/5)
+                      </strong>
+
+                      <div style={{
+                        display: "grid",
+                        gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))",
+                        gap: "12px",
+                        marginTop: "12px"
+                      }}>
+                        {fotosSelecionadas.map((foto, indice) => (
+                          <div
+                            key={`${foto.name}-${indice}`}
+                            style={{
+                              border: "1px solid #d1d5db",
+                              borderRadius: "8px",
+                              padding: "8px",
+                              minWidth: 0
+                            }}
+                          >
+                            <img
+                              src={URL.createObjectURL(foto)}
+                              alt={foto.name}
+                              style={{
+                                width: "100%",
+                                height: "110px",
+                                objectFit: "cover",
+                                borderRadius: "6px"
+                              }}
+                            />
+
+                            <p style={{
+                              fontSize: "12px",
+                              overflowWrap: "anywhere"
+                            }}>
+                              {foto.name}
+                            </p>
+
+                            <button
+                              type="button"
+                              onClick={() => removerFoto(indice)}
+                              style={{
+                                width: "100%",
+                                padding: "8px",
+                                border: "1px solid #fecaca",
+                                borderRadius: "6px",
+                                background: "#fee2e2",
+                                color: "#991b1b",
+                                cursor: "pointer",
+                                display: "flex",
+                                justifyContent: "center",
+                                alignItems: "center",
+                                gap: "6px"
+                              }}
+                            >
+                              <Trash2 size={15} />
+                              Remover foto
+                            </button>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -1174,6 +1286,12 @@ export default function Elevadores() {
                               prioridade={ocorrencia.priority}
                             />
                           </div>
+
+                          <p>
+                            <strong>Registrado por:</strong>{" "}
+                            {ocorrencia.created_by_name ||
+                              "Não identificado (registro antigo)"}
+                          </p>
 
                           <p>{ocorrencia.description}</p>
 
