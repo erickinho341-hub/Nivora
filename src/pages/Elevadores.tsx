@@ -39,10 +39,13 @@ interface Elevador {
   status: string;
 }
 
+type PrioridadeOcorrencia = "P1" | "P2" | "P3" | "P4";
+
 interface Ocorrencia {
   id: string;
   event_type: string;
   description: string;
+  priority: PrioridadeOcorrencia;
   created_at: string;
 }
 
@@ -62,8 +65,6 @@ interface FotoOcorrencia {
   name: string;
   url: string;
 }
-
-type PrioridadeOcorrencia = "P1" | "P2" | "P3" | "P4";
 
 const BUCKET_FOTOS = "nivora-ocorrencias";
 
@@ -118,9 +119,7 @@ function nomeStatus(valor: string) {
 function classificarPrioridade(tipo: string): PrioridadeOcorrencia {
   const tipoNormalizado = normalizar(tipo);
 
-  if (tipoNormalizado === "passageiro preso") {
-    return "P1";
-  }
+  if (tipoNormalizado === "passageiro preso") return "P1";
 
   if (
     tipoNormalizado === "parada do elevador" ||
@@ -148,7 +147,7 @@ function nomePrioridade(prioridade: PrioridadeOcorrencia) {
     P4: "P4 – Baixa"
   };
 
-  return nomes[prioridade];
+  return nomes[prioridade] || "P4 – Baixa";
 }
 
 function corPrioridade(prioridade: PrioridadeOcorrencia) {
@@ -178,11 +177,7 @@ function corPrioridade(prioridade: PrioridadeOcorrencia) {
     }
   };
 
-  return cores[prioridade];
-}
-
-function nomePrioridadePorTipo(tipo: string) {
-  return nomePrioridade(classificarPrioridade(tipo));
+  return cores[prioridade] || cores.P4;
 }
 
 function corStatus(valor: string) {
@@ -220,8 +215,11 @@ function escaparHTML(valor: string) {
   });
 }
 
-function EtiquetaPrioridade({ tipo }: { tipo: string }) {
-  const prioridade = classificarPrioridade(tipo);
+function EtiquetaPrioridade({
+  prioridade
+}: {
+  prioridade: PrioridadeOcorrencia;
+}) {
   const cores = corPrioridade(prioridade);
 
   return (
@@ -403,7 +401,7 @@ export default function Elevadores() {
       const [eventosResult, ordensResult] = await Promise.all([
         db
           .from("technical_events")
-          .select("id, event_type, description, created_at")
+          .select("id, event_type, description, priority, created_at")
           .eq("company_id", companyId)
           .eq("elevator_id", elevador.id)
           .order("created_at", { ascending: false }),
@@ -421,7 +419,15 @@ export default function Elevadores() {
       if (eventosResult.error) throw eventosResult.error;
       if (ordensResult.error) throw ordensResult.error;
 
-      setOcorrencias((eventosResult.data || []) as Ocorrencia[]);
+      setOcorrencias(
+        (eventosResult.data || []).map(evento => ({
+          ...evento,
+          priority:
+            evento.priority as PrioridadeOcorrencia ||
+            classificarPrioridade(evento.event_type)
+        })) as Ocorrencia[]
+      );
+
       setOrdens((ordensResult.data || []) as OrdemManutencao[]);
     } catch (error) {
       setErro(
@@ -529,6 +535,8 @@ export default function Elevadores() {
     setMensagem("");
 
     try {
+      const prioridade = classificarPrioridade(tipoOcorrencia);
+
       const { data: evento, error } = await db
         .from("technical_events")
         .insert({
@@ -536,7 +544,8 @@ export default function Elevadores() {
           client_id: elevadorSelecionado.client_id,
           elevator_id: elevadorSelecionado.id,
           event_type: tipoOcorrencia,
-          description: descricaoOcorrencia.trim()
+          description: descricaoOcorrencia.trim(),
+          priority: prioridade
         })
         .select("id")
         .single();
@@ -579,8 +588,8 @@ export default function Elevadores() {
 
       setMensagem(
         falhasUpload > 0
-          ? `Ocorrência registrada, mas ${falhasUpload} foto(s) não puderam ser enviadas.`
-          : "Ocorrência e fotos registradas com sucesso!"
+          ? `Ocorrência registrada com prioridade ${prioridade}, mas ${falhasUpload} foto(s) não puderam ser enviadas.`
+          : `Ocorrência registrada com prioridade ${prioridade} e fotos salvas com sucesso!`
       );
 
       await abrirFicha(elevadorSelecionado);
@@ -610,7 +619,9 @@ export default function Elevadores() {
       return;
     }
 
-    const prioridade = classificarPrioridade(ocorrencia.event_type);
+    const prioridade =
+      ocorrencia.priority || classificarPrioridade(ocorrencia.event_type);
+
     const cores = corPrioridade(prioridade);
 
     janela.document.write(`
@@ -914,13 +925,13 @@ export default function Elevadores() {
               <strong>Tipo:</strong> {ocorrenciaAberta.event_type}
             </p>
 
-            <p>
-              <strong>Prioridade:</strong>
-            </p>
+            <p><strong>Prioridade:</strong></p>
 
-            <EtiquetaPrioridade tipo={ocorrenciaAberta.event_type} />
+            <EtiquetaPrioridade
+              prioridade={ocorrenciaAberta.priority}
+            />
 
-            {classificarPrioridade(ocorrenciaAberta.event_type) === "P1" && (
+            {ocorrenciaAberta.priority === "P1" && (
               <p style={{
                 marginTop: "12px",
                 padding: "12px",
@@ -1033,7 +1044,9 @@ export default function Elevadores() {
                   <label>Prioridade automática</label>
 
                   <div style={{ marginTop: "8px" }}>
-                    <EtiquetaPrioridade tipo={tipoOcorrencia} />
+                    <EtiquetaPrioridade
+                      prioridade={classificarPrioridade(tipoOcorrencia)}
+                    />
                   </div>
 
                   <small style={{
@@ -1041,7 +1054,7 @@ export default function Elevadores() {
                     marginTop: "8px",
                     color: "#64748b"
                   }}>
-                    A prioridade é sugerida conforme o tipo selecionado.
+                    A prioridade será salva no banco de dados.
                     Ela não substitui a avaliação da equipe responsável.
                   </small>
 
@@ -1157,7 +1170,9 @@ export default function Elevadores() {
                           <strong>{ocorrencia.event_type}</strong>
 
                           <div style={{ marginTop: "8px" }}>
-                            <EtiquetaPrioridade tipo={ocorrencia.event_type} />
+                            <EtiquetaPrioridade
+                              prioridade={ocorrencia.priority}
+                            />
                           </div>
 
                           <p>{ocorrencia.description}</p>
