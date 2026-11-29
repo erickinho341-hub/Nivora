@@ -31,9 +31,12 @@ import {
   Server,
   ChartNoAxesCombined,
   Plus,
-  CalendarDays,
   ChevronRight,
-  Settings2
+  PhoneCall,
+  CalendarDays,
+  ClipboardCheck,
+  Package,
+  RefreshCw
 } from "lucide-react";
 
 const modules = [
@@ -79,6 +82,22 @@ type TechnicianProfile = {
   name: string;
   company_id: string;
   photo_path: string | null;
+};
+
+type DashboardMetrics = {
+  elevators: number;
+  openCalls: number;
+  scheduledPreventive: number;
+  completedMaintenance: number;
+  partRequests: number;
+};
+
+const emptyMetrics: DashboardMetrics = {
+  elevators: 0,
+  openCalls: 0,
+  scheduledPreventive: 0,
+  completedMaintenance: 0,
+  partRequests: 0
 };
 
 function conviteNaUrl() {
@@ -151,6 +170,16 @@ const estilos = `
 .nv-section-heading {display:flex;justify-content:space-between;align-items:center;gap:12px;margin:27px 0 14px}
 .nv-section-heading h3 {margin:0;color:#eaf4ff;font:700 15px 'Manrope',sans-serif}
 .nv-section-heading span {color:#6f8ca8;font-size:10px}
+.nv-metrics-grid {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:25px}
+.nv-metric-card {min-width:0;padding:17px 15px;border:1px solid rgba(117,163,204,.16);border-radius:14px;background:linear-gradient(145deg,#10243a,#0c1b2d)}
+.nv-metric-top {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.nv-metric-icon {width:35px;height:35px;display:grid;place-items:center;border-radius:10px;background:rgba(43,159,224,.14);color:#61cfff}
+.nv-metric-value {margin:16px 0 5px;color:#f1f8ff;font:800 27px 'Manrope',sans-serif}
+.nv-metric-label {color:#b9cde0;font-size:11px;font-weight:700;line-height:1.4}
+.nv-metric-caption {margin-top:5px;color:#718ba5;font-size:9px;line-height:1.4}
+.nv-metrics-loading {display:flex;align-items:center;gap:9px;color:#82a5c4;font-size:11px;margin:0 0 18px}
+.nv-metrics-error {padding:12px 14px;border:1px solid rgba(225,76,76,.25);border-radius:10px;background:rgba(225,76,76,.1);color:#ffb2b2;font-size:11px;margin-bottom:16px}
+.nv-metrics-info {padding:12px 14px;border:1px solid rgba(79,171,222,.17);border-radius:10px;background:rgba(28,103,153,.1);color:#9bbbd4;font-size:11px;margin-bottom:16px}
 .nv-quick-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:25px}
 .nv-quick {
   display:flex;align-items:center;gap:12px;text-align:left;padding:15px;
@@ -205,6 +234,9 @@ const estilos = `
 .nv-loading-logo {width:58px;height:58px;margin:0 auto 17px;border-radius:17px}
 .nv-loading h2 {margin:0;font:800 23px 'Manrope',sans-serif;letter-spacing:2px}
 .nv-loading p {color:#829bb5;font-size:12px}
+@media(max-width:1250px) {
+  .nv-metrics-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
 @media(max-width:1100px) {
   .nv-module-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
@@ -222,7 +254,14 @@ const estilos = `
   .nv-logout svg {width:17px;height:17px}
   .nv-welcome {padding:24px 20px}
   .nv-quick-grid,.nv-module-grid,.nv-bottom-grid {grid-template-columns:1fr}
+  .nv-metrics-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
   .nv-module-card {min-height:175px}
+}
+@media(max-width:390px) {
+  .nv-metrics-grid {grid-template-columns:1fr 1fr;gap:8px}
+  .nv-metric-card {padding:13px 11px}
+  .nv-metric-value {font-size:23px}
+  .nv-metric-label {font-size:10px}
 }
 `;
 
@@ -234,11 +273,16 @@ export default function App() {
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
   const [verificandoAdmin, setVerificandoAdmin] = useState(true);
   const [companyRole, setCompanyRole] = useState<CompanyRole | null>(null);
+  const [companyId, setCompanyId] = useState<string | null>(null);
   const [tecnico, setTecnico] = useState<TechnicianProfile | null>(null);
   const [verificandoPerfil, setVerificandoPerfil] = useState(true);
   const [modoDefinirSenha] = useState(conviteNaUrl);
   const [testando, setTestando] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const [metrics, setMetrics] = useState<DashboardMetrics>(emptyMetrics);
+  const [loadingMetrics, setLoadingMetrics] = useState(false);
+  const [metricsError, setMetricsError] = useState<string | null>(null);
 
   const [resultado, setResultado] = useState<{
     conectado: boolean;
@@ -350,6 +394,7 @@ export default function App() {
     async function verificarPerfil() {
       if (!database || !session) {
         setCompanyRole(null);
+        setCompanyId(null);
         setTecnico(null);
         setVerificandoPerfil(false);
         return;
@@ -357,6 +402,7 @@ export default function App() {
 
       setVerificandoPerfil(true);
       setCompanyRole(null);
+      setCompanyId(null);
       setTecnico(null);
 
       try {
@@ -381,6 +427,7 @@ export default function App() {
 
           if (ativo) {
             setCompanyRole(cadastroCliente ? "client" : null);
+            setCompanyId(null);
             setTecnico(null);
           }
           return;
@@ -404,6 +451,7 @@ export default function App() {
 
           if (ativo) {
             setCompanyRole("technician");
+            setCompanyId(membro.company_id);
             setTecnico(cadastro as TechnicianProfile);
           }
         } else if (
@@ -412,15 +460,18 @@ export default function App() {
         ) {
           if (ativo) {
             setCompanyRole(membro.role);
+            setCompanyId(membro.company_id);
             setTecnico(null);
           }
         } else if (ativo) {
           setCompanyRole(null);
+          setCompanyId(null);
           setTecnico(null);
         }
       } catch (error) {
         if (ativo) {
           setCompanyRole(null);
+          setCompanyId(null);
           setTecnico(null);
           console.error(error);
         }
@@ -432,6 +483,124 @@ export default function App() {
     void verificarPerfil();
     return () => { ativo = false; };
   }, [session?.user.id]);
+
+  useEffect(() => {
+    if (
+      !session ||
+      !companyId ||
+      !isGestor ||
+      activeModule !== "dashboard" ||
+      !database
+    ) {
+      setMetrics(emptyMetrics);
+      setMetricsError(null);
+      setLoadingMetrics(false);
+      return;
+    }
+
+    let ativo = true;
+
+    async function carregarIndicadores() {
+      setLoadingMetrics(true);
+      setMetricsError(null);
+
+      try {
+        const [
+          elevadoresResult,
+          ordensResult,
+          preventivasResult,
+          pecasResult
+        ] = await Promise.all([
+          database!
+            .from("elevators")
+            .select("id", { count: "exact", head: true })
+            .eq("company_id", companyId),
+
+          database!
+            .from("maintenance_orders")
+            .select("status, type, departure_at")
+            .eq("company_id", companyId),
+
+          database!
+            .from("maintenance_plan_items")
+            .select("status, scheduled_date, scheduled_time, departure_at")
+            .eq("company_id", companyId),
+
+          database!
+            .from("maintenance_order_parts")
+            .select("id", { count: "exact", head: true })
+            .eq("company_id", companyId)
+        ]);
+
+        if (elevadoresResult.error) throw elevadoresResult.error;
+        if (ordensResult.error) throw ordensResult.error;
+        if (preventivasResult.error) throw preventivasResult.error;
+        if (pecasResult.error) throw pecasResult.error;
+
+        const ordens = ordensResult.data || [];
+        const preventivas = preventivasResult.data || [];
+
+        const openCalls = ordens.filter(ordem => {
+          const status = String(ordem.status || "").toLowerCase();
+          const tipo = String(ordem.type || "").toLowerCase();
+
+          return (
+            tipo !== "preventive" &&
+            status !== "completed" &&
+            status !== "cancelled" &&
+            !ordem.departure_at
+          );
+        }).length;
+
+        const scheduledPreventive = preventivas.filter(item => {
+          const status = String(item.status || "").toLowerCase();
+
+          return (
+            status === "scheduled" &&
+            Boolean(item.scheduled_date) &&
+            Boolean(item.scheduled_time)
+          );
+        }).length;
+
+        const completedOrders = ordens.filter(ordem => {
+          const status = String(ordem.status || "").toLowerCase();
+
+          return Boolean(ordem.departure_at) || status === "completed";
+        }).length;
+
+        const completedPreventives = preventivas.filter(item => {
+          const status = String(item.status || "").toLowerCase();
+
+          return Boolean(item.departure_at) || status === "completed";
+        }).length;
+
+        if (ativo) {
+          setMetrics({
+            elevators: elevadoresResult.count || 0,
+            openCalls,
+            scheduledPreventive,
+            completedMaintenance:
+              completedOrders + completedPreventives,
+            partRequests: pecasResult.count || 0
+          });
+        }
+      } catch (error) {
+        console.error("Erro ao carregar indicadores NIVORA:", error);
+
+        if (ativo) {
+          setMetricsError(
+            "Não foi possível carregar todos os indicadores. Verifique as permissões e a conexão com o banco de dados."
+          );
+        }
+      } finally {
+        if (ativo) setLoadingMetrics(false);
+      }
+    }
+
+    void carregarIndicadores();
+
+    return () => { ativo = false; };
+  }, [session?.user.id, companyId, isGestor, activeModule]);
 
   useEffect(() => {
     if (
@@ -526,7 +695,9 @@ export default function App() {
 
     setActiveModule(null);
     setCompanyRole(null);
+    setCompanyId(null);
     setTecnico(null);
+    setMetrics(emptyMetrics);
   }
 
   function concluirDefinicaoSenha() {
@@ -619,6 +790,39 @@ export default function App() {
       />
     );
   }
+
+  const metricCards = [
+    {
+      label: "Elevadores cadastrados",
+      value: metrics.elevators,
+      caption: "Equipamentos da empresa",
+      icon: Building2
+    },
+    {
+      label: "Chamados em aberto",
+      value: metrics.openCalls,
+      caption: "Ordens ainda não concluídas",
+      icon: PhoneCall
+    },
+    {
+      label: "Preventivas agendadas",
+      value: metrics.scheduledPreventive,
+      caption: "Com data e horário definidos",
+      icon: CalendarDays
+    },
+    {
+      label: "Manutenções concluídas",
+      value: metrics.completedMaintenance,
+      caption: "Ordens e preventivas concluídas",
+      icon: ClipboardCheck
+    },
+    {
+      label: "Solicitações de peças",
+      value: metrics.partRequests,
+      caption: "Todas as solicitações registradas",
+      icon: Package
+    }
+  ];
 
   return (
     <>
@@ -769,6 +973,58 @@ export default function App() {
                   Bem-vindo(a), {primeiroNome}
                 </div>
               </section>
+
+              <div className="nv-section-heading">
+                <h3>Indicadores da empresa</h3>
+                <span>Dados atualizados diretamente do Supabase</span>
+              </div>
+
+              {isGestor && companyId ? (
+                <>
+                  {loadingMetrics && (
+                    <div className="nv-metrics-loading">
+                      <RefreshCw size={14} />
+                      Atualizando indicadores...
+                    </div>
+                  )}
+
+                  {metricsError && (
+                    <div className="nv-metrics-error">
+                      {metricsError}
+                    </div>
+                  )}
+
+                  <div className="nv-metrics-grid">
+                    {metricCards.map(card => {
+                      const Icon = card.icon;
+
+                      return (
+                        <div className="nv-metric-card" key={card.label}>
+                          <div className="nv-metric-top">
+                            <span className="nv-metric-icon">
+                              <Icon size={18} />
+                            </span>
+                          </div>
+                          <div className="nv-metric-value">
+                            {card.value}
+                          </div>
+                          <div className="nv-metric-label">
+                            {card.label}
+                          </div>
+                          <div className="nv-metric-caption">
+                            {card.caption}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              ) : (
+                <div className="nv-metrics-info">
+                  Os indicadores operacionais são exibidos no painel dos
+                  administradores e supervisores vinculados a uma empresa.
+                </div>
+              )}
 
               <div className="nv-section-heading">
                 <h3>Atalhos rápidos</h3>
