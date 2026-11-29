@@ -1,3 +1,4 @@
+
 export type ElevatorType = "passenger" | "cargo";
 
 export type ElevatorStatus =
@@ -52,6 +53,7 @@ export interface Technician {
   serviceRegion?: string;
   certifications?: string[];
   status?: "active" | "inactive" | "on_leave";
+  photoPath?: string | null;
 }
 
 export interface TechnicalEvent {
@@ -77,6 +79,7 @@ export interface MaintenanceOrder {
   urgency: "P1" | "P2" | "P3" | "P4";
   scheduledAt: string | null;
 }
+
 export type TechnicianAvailability =
   | "available"
   | "unavailable"
