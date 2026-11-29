@@ -9,29 +9,18 @@ import {
   Search,
   Users,
   Package,
-  CheckCircle2,
-  Clock,
-  AlertCircle,
   ChevronDown,
   ChevronUp
 } from "lucide-react";
 import { database } from "../lib/database";
 
-type Tecnico = {
-  id: string;
-  name: string;
-};
-
+type Tecnico = { id: string; name: string };
 type Elevador = {
   id: string;
   identification: string;
   client_id: string;
 };
-
-type Cliente = {
-  id: string;
-  name: string;
-};
+type Cliente = { id: string; name: string };
 
 type Visita = {
   id: string;
@@ -69,7 +58,6 @@ type Peca = {
   reason: string;
   notes: string | null;
   status: string;
-  created_at: string;
 };
 
 type Aprovacao = {
@@ -118,14 +106,28 @@ function statusVisita(status: string) {
   const mapa: Record<string, string> = {
     scheduled: "Pendente",
     in_progress: "Em andamento",
-    submitted: "Enviado pelo técnico",
+    submitted: "Enviada pelo técnico",
     under_review: "Aguardando aprovação",
-    approved: "Concluído e aprovado",
-    returned: "Devolvido para correção",
-    cancelled: "Cancelado"
+    approved: "Aprovada",
+    returned: "Devolvida para correção",
+    cancelled: "Cancelada"
   };
 
   return mapa[status] || status;
+}
+
+function corStatus(status: string) {
+  const mapa: Record<string, string> = {
+    scheduled: "#b45309",
+    in_progress: "#1d4ed8",
+    submitted: "#6d28d9",
+    under_review: "#b45309",
+    approved: "#15803d",
+    returned: "#b91c1c",
+    cancelled: "#64748b"
+  };
+
+  return mapa[status] || "#475569";
 }
 
 function statusPeca(status: string) {
@@ -161,14 +163,14 @@ export default function Planejamento() {
   const [elevadores, setElevadores] = useState<Elevador[]>([]);
   const [clientes, setClientes] = useState<Cliente[]>([]);
 
-  const [todasVisitas, setTodasVisitas] = useState<Visita[]>([]);
+  const [visitas, setVisitas] = useState<Visita[]>([]);
   const [resultados, setResultados] = useState<ChecklistResultado[]>([]);
   const [itensChecklist, setItensChecklist] = useState<ChecklistItem[]>([]);
   const [pecas, setPecas] = useState<Peca[]>([]);
   const [aprovacoes, setAprovacoes] = useState<Aprovacao[]>([]);
 
   const [tecnicoId, setTecnicoId] = useState("");
-  const [tecnicoExpandido, setTecnicoExpandido] = useState<string | null>(null);
+  const [visitaExpandida, setVisitaExpandida] = useState<string | null>(null);
 
   const [mes, setMes] = useState(hoje.getMonth() + 1);
   const [ano, setAno] = useState(hoje.getFullYear());
@@ -220,7 +222,7 @@ export default function Planejamento() {
 
       if (!membro) {
         throw new Error(
-          "Somente administradores e supervisores podem criar planejamentos."
+          "Somente administradores e supervisores podem acessar o planejamento."
         );
       }
 
@@ -285,7 +287,7 @@ export default function Planejamento() {
       const idsPlanos = (planos || []).map(item => item.id);
 
       if (idsPlanos.length === 0) {
-        setTodasVisitas([]);
+        setVisitas([]);
         setResultados([]);
         setItensChecklist([]);
         setPecas([]);
@@ -293,7 +295,7 @@ export default function Planejamento() {
         return;
       }
 
-      const { data: listaVisitas, error: erroVisitas } = await database
+      const { data: lista, error: erroLista } = await database
         .from("maintenance_plan_items")
         .select(
           "id, technician_id, elevator_id, scheduled_date, scheduled_time, frequency, status, instructions"
@@ -305,12 +307,12 @@ export default function Planejamento() {
           nullsFirst: false
         });
 
-      if (erroVisitas) throw erroVisitas;
+      if (erroLista) throw erroLista;
 
-      const visitasCarregadas = (listaVisitas || []) as Visita[];
-      setTodasVisitas(visitasCarregadas);
+      const listaVisitas = (lista || []) as Visita[];
+      setVisitas(listaVisitas);
 
-      const idsVisitas = visitasCarregadas.map(item => item.id);
+      const idsVisitas = listaVisitas.map(item => item.id);
 
       if (idsVisitas.length === 0) {
         setResultados([]);
@@ -320,29 +322,26 @@ export default function Planejamento() {
         return;
       }
 
-      const [
-        respostaResultados,
-        respostaPecas,
-        respostaAprovacoes
-      ] = await Promise.all([
-        database
-          .from("maintenance_checklist_results")
-          .select("*")
-          .eq("company_id", companyId)
-          .in("plan_item_id", idsVisitas),
+      const [respostaResultados, respostaPecas, respostaAprovacoes] =
+        await Promise.all([
+          database
+            .from("maintenance_checklist_results")
+            .select("*")
+            .eq("company_id", companyId)
+            .in("plan_item_id", idsVisitas),
 
-        database
-          .from("maintenance_parts")
-          .select("*")
-          .eq("company_id", companyId)
-          .in("plan_item_id", idsVisitas),
+          database
+            .from("maintenance_parts")
+            .select("*")
+            .eq("company_id", companyId)
+            .in("plan_item_id", idsVisitas),
 
-        database
-          .from("maintenance_approvals")
-          .select("*")
-          .eq("company_id", companyId)
-          .in("plan_item_id", idsVisitas)
-      ]);
+          database
+            .from("maintenance_approvals")
+            .select("*")
+            .eq("company_id", companyId)
+            .in("plan_item_id", idsVisitas)
+        ]);
 
       if (respostaResultados.error) throw respostaResultados.error;
       if (respostaPecas.error) throw respostaPecas.error;
@@ -359,20 +358,19 @@ export default function Planejamento() {
         ...new Set(listaResultados.map(item => item.checklist_item_id))
       ];
 
-      if (idsChecklist.length > 0) {
+      if (idsChecklist.length) {
         const { data, error } = await database
           .from("maintenance_checklist_items")
           .select("id, category, description")
           .in("id", idsChecklist);
 
         if (error) throw error;
-
         setItensChecklist((data || []) as ChecklistItem[]);
       } else {
         setItensChecklist([]);
       }
     } catch (error) {
-      setErro(`Erro ao carregar painel: ${mensagemErro(error)}`);
+      setErro(`Erro ao carregar acompanhamento: ${mensagemErro(error)}`);
     } finally {
       setCarregandoPainel(false);
     }
@@ -383,13 +381,25 @@ export default function Planejamento() {
   }, []);
 
   useEffect(() => {
-    if (companyId) {
-      void carregarVisitas();
-    }
+    if (companyId) void carregarVisitas();
   }, [companyId, mes, ano]);
 
+  const visitasDoTecnico = visitas.filter(
+    visita => visita.technician_id === tecnicoId
+  );
+
+  const elevadoresFiltrados = elevadores.filter(elevador => {
+    const cliente = clientes.find(
+      item => item.id === elevador.client_id
+    )?.name || "";
+
+    return `${elevador.identification} ${cliente}`
+      .toLowerCase()
+      .includes(pesquisaElevador.toLowerCase().trim());
+  });
+
   function nomeCliente(clientId: string) {
-    return clientes.find(cliente => cliente.id === clientId)?.name ||
+    return clientes.find(item => item.id === clientId)?.name ||
       "Cliente não identificado";
   }
 
@@ -398,14 +408,12 @@ export default function Planejamento() {
       "Elevador não identificado";
   }
 
-  function dataDentroDoMes(data: string) {
-    const valor = new Date(`${data}T12:00:00`);
+  function nomeChecklist(id: string) {
+    const item = itensChecklist.find(checklist => checklist.id === id);
 
-    return (
-      !Number.isNaN(valor.getTime()) &&
-      valor.getMonth() + 1 === mes &&
-      valor.getFullYear() === ano
-    );
+    return item
+      ? `${item.category} — ${item.description}`
+      : "Item de checklist";
   }
 
   function alternarElevador(id: string) {
@@ -416,27 +424,14 @@ export default function Planejamento() {
     );
   }
 
-  const elevadoresFiltrados = elevadores.filter(elevador => {
-    const texto =
-      `${elevador.identification} ${nomeCliente(elevador.client_id)}`.toLowerCase();
+  function dataDentroDoMes(data: string) {
+    const valor = new Date(`${data}T12:00:00`);
 
-    return texto.includes(pesquisaElevador.toLowerCase().trim());
-  });
-
-  const visitasDoTecnico = todasVisitas.filter(
-    visita => visita.technician_id === tecnicoId
-  );
-
-  function contarStatus(id: string, status: string) {
-    return todasVisitas.filter(
-      visita =>
-        visita.technician_id === id &&
-        visita.status === status
-    ).length;
-  }
-
-  function visitasTecnico(id: string) {
-    return todasVisitas.filter(visita => visita.technician_id === id);
+    return (
+      !Number.isNaN(valor.getTime()) &&
+      valor.getMonth() + 1 === mes &&
+      valor.getFullYear() === ano
+    );
   }
 
   function existeConflito(
@@ -464,9 +459,7 @@ export default function Planejamento() {
   }
 
   async function obterOuCriarPlano(): Promise<string> {
-    if (!database) {
-      throw new Error("Banco de dados não configurado.");
-    }
+    if (!database) throw new Error("Banco de dados não configurado.");
 
     const { data: existente, error: erroBusca } = await database
       .from("maintenance_plans")
@@ -501,13 +494,11 @@ export default function Planejamento() {
       .single();
 
     if (error) throw error;
-
     return data.id;
   }
 
   async function criarVisitas(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-
     setErro("");
     setMensagem("");
 
@@ -594,56 +585,43 @@ export default function Planejamento() {
     }
   }
 
-  function resumoTecnico(id: string) {
-    const lista = visitasTecnico(id);
-
-    return {
-      total: lista.length,
-      pendentes: lista.filter(item =>
-        ["scheduled", "returned"].includes(item.status)
-      ).length,
-      andamento: lista.filter(item =>
-        ["in_progress", "submitted", "under_review"].includes(item.status)
-      ).length,
-      aprovadas: lista.filter(item => item.status === "approved").length
-    };
+  function contarStatus(id: string, status: string) {
+    return visitas.filter(
+      visita =>
+        visita.technician_id === id &&
+        visita.status === status
+    ).length;
   }
 
-  function mostrarDetalhesTecnico(id: string) {
-    setTecnicoId(id);
-    setTecnicoExpandido(atual => atual === id ? null : id);
+  function quantidadePecas(visitaId: string) {
+    return pecas.filter(item => item.plan_item_id === visitaId).length;
+  }
+
+  function possuiPecaPendente(visitaId: string) {
+    return pecas.some(item =>
+      item.plan_item_id === visitaId &&
+      ["identified", "awaiting_approval", "approved", "ordered"].includes(item.status)
+    );
+  }
+
+  function alternarVisita(id: string) {
+    setVisitaExpandida(atual => atual === id ? null : id);
   }
 
   const tecnicoSelecionado = tecnicos.find(
     tecnico => tecnico.id === tecnicoId
   );
 
-  function nomeChecklist(id: string) {
-    const item = itensChecklist.find(
-      checklist => checklist.id === id
-    );
-
-    return item
-      ? `${item.category} — ${item.description}`
-      : "Item de checklist";
-  }
-
   return (
     <div className="module-page">
       <div className="welcome">
         <span>NIVORA TECH</span>
         <h2>Planejamento mensal</h2>
-        <p>Organize e acompanhe as visitas de manutenção de cada técnico.</p>
+        <p>Organize e acompanhe as manutenções de cada técnico.</p>
       </div>
 
       {erro && (
-        <div
-          className="card"
-          style={{
-            color: "#dc2626",
-            overflowWrap: "anywhere"
-          }}
-        >
+        <div className="card" style={{ color: "#dc2626", overflowWrap: "anywhere" }}>
           {erro}
         </div>
       )}
@@ -655,10 +633,7 @@ export default function Planejamento() {
       )}
 
       <div className="card">
-        <h3>
-          <CalendarDays size={20} />
-          Período do planejamento
-        </h3>
+        <h3><CalendarDays size={20} /> Período do planejamento</h3>
 
         {carregando ? (
           <p>Carregando dados...</p>
@@ -670,9 +645,7 @@ export default function Planejamento() {
               onChange={event => setMes(Number(event.target.value))}
             >
               {meses.map((nome, index) => (
-                <option key={nome} value={index + 1}>
-                  {nome}
-                </option>
+                <option key={nome} value={index + 1}>{nome}</option>
               ))}
             </select>
 
@@ -689,294 +662,52 @@ export default function Planejamento() {
       </div>
 
       <div className="card">
-        <h3>
-          <Users size={20} />
-          Acompanhamento por técnico
-        </h3>
+        <h3><Users size={20} /> Acompanhamento da equipe</h3>
+        <p>Selecione um técnico para visualizar suas manutenções.</p>
 
-        <p>
-          Selecione um profissional para consultar as visitas, checklists,
-          peças e aprovações do mês.
-        </p>
-
-        {carregandoPainel && <p>Atualizando acompanhamento...</p>}
+        {carregandoPainel && <p>Atualizando informações...</p>}
 
         {tecnicos.length === 0 ? (
           <p>Nenhum técnico ativo cadastrado.</p>
         ) : (
-          <div style={{ display: "grid", gap: 12 }}>
+          <div style={{ display: "grid", gap: 10 }}>
             {tecnicos.map(tecnico => {
-              const resumo = resumoTecnico(tecnico.id);
-              const expandido = tecnicoExpandido === tecnico.id;
+              const selecionado = tecnicoId === tecnico.id;
+              const total = visitas.filter(
+                item => item.technician_id === tecnico.id
+              ).length;
 
               return (
-                <div
+                <button
                   key={tecnico.id}
-                  className="card"
+                  type="button"
+                  onClick={() => {
+                    setTecnicoId(tecnico.id);
+                    setVisitaExpandida(null);
+                  }}
                   style={{
-                    border: expandido
+                    width: "100%",
+                    textAlign: "left",
+                    padding: 14,
+                    borderRadius: 10,
+                    border: selecionado
                       ? "2px solid #2563eb"
                       : "1px solid #d1d5db",
-                    margin: 0
+                    background: selecionado ? "#eff6ff" : "#ffffff",
+                    color: "#1e293b",
+                    cursor: "pointer"
                   }}
                 >
-                  <button
-                    type="button"
-                    onClick={() => mostrarDetalhesTecnico(tecnico.id)}
-                    style={{
-                      width: "100%",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: 12,
-                      border: 0,
-                      background: "transparent",
-                      color: "inherit",
-                      textAlign: "left",
-                      padding: 4,
-                      cursor: "pointer"
-                    }}
-                  >
-                    <span>
-                      <strong style={{ display: "block", fontSize: 16 }}>
-                        {tecnico.name}
-                      </strong>
-                      <small>
-                        {resumo.total} visita(s) no período
-                      </small>
-                    </span>
-
-                    {expandido
-                      ? <ChevronUp size={22} />
-                      : <ChevronDown size={22} />}
-                  </button>
-
-                  <div
-                    style={{
-                      display: "grid",
-                      gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-                      gap: 8,
-                      marginTop: 12
-                    }}
-                  >
-                    <div>
-                      <strong>{resumo.pendentes}</strong>
-                      <small style={{ display: "block" }}>Pendentes</small>
-                    </div>
-
-                    <div>
-                      <strong>{resumo.andamento}</strong>
-                      <small style={{ display: "block" }}>Em andamento</small>
-                    </div>
-
-                    <div>
-                      <strong>{resumo.aprovadas}</strong>
-                      <small style={{ display: "block" }}>Aprovadas</small>
-                    </div>
-
-                    <div>
-                      <strong>
-                        {pecas.filter(peca =>
-                          visitasTecnico(tecnico.id).some(
-                            visita => visita.id === peca.plan_item_id
-                          )
-                        ).length}
-                      </strong>
-                      <small style={{ display: "block" }}>Peças solicitadas</small>
-                    </div>
-                  </div>
-
-                  {expandido && (
-                    <div style={{ marginTop: 16 }}>
-                      <div className="divider" />
-
-                      {visitasTecnico(tecnico.id).length === 0 ? (
-                        <p>Nenhuma visita cadastrada para este técnico no período.</p>
-                      ) : (
-                        visitasTecnico(tecnico.id).map(visita => {
-                          const resultadosVisita = resultados.filter(
-                            item => item.plan_item_id === visita.id
-                          );
-
-                          const pecasVisita = pecas.filter(
-                            item => item.plan_item_id === visita.id
-                          );
-
-                          const aprovacoesVisita = aprovacoes.filter(
-                            item => item.plan_item_id === visita.id
-                          );
-
-                          const clienteId = elevadores.find(
-                            item => item.id === visita.elevator_id
-                          )?.client_id || "";
-
-                          return (
-                            <div
-                              key={visita.id}
-                              style={{
-                                border: "1px solid #d1d5db",
-                                borderRadius: 10,
-                                padding: 12,
-                                marginBottom: 12
-                              }}
-                            >
-                              <strong>{nomeElevador(visita.elevator_id)}</strong>
-                              <p>Cliente: {nomeCliente(clienteId)}</p>
-
-                              <p>
-                                Data:{" "}
-                                {visita.scheduled_date
-                                  ? new Date(
-                                      `${visita.scheduled_date}T12:00:00`
-                                    ).toLocaleDateString("pt-BR")
-                                  : "A definir"}
-                              </p>
-
-                              <p>
-                                Horário: {visita.scheduled_time || "A definir"}
-                              </p>
-
-                              <p>Frequência: {visita.frequency}</p>
-
-                              <p>
-                                <strong>Status: </strong>
-                                {statusVisita(visita.status)}
-                              </p>
-
-                              {visita.instructions && (
-                                <p>Instruções: {visita.instructions}</p>
-                              )}
-
-                              <div style={{ marginTop: 14 }}>
-                                <h4>
-                                  <ClipboardList size={17} />
-                                  Checklist ({resultadosVisita.length})
-                                </h4>
-
-                                {resultadosVisita.length === 0 ? (
-                                  <p>Checklist ainda não preenchido.</p>
-                                ) : (
-                                  resultadosVisita.map(resultado => (
-                                    <div
-                                      key={resultado.id}
-                                      style={{
-                                        borderTop: "1px solid #e5e7eb",
-                                        padding: "9px 0"
-                                      }}
-                                    >
-                                      <strong>
-                                        {nomeChecklist(resultado.checklist_item_id)}
-                                      </strong>
-                                      <p>
-                                        Resultado: {resultadoChecklist(resultado.result)}
-                                      </p>
-
-                                      {resultado.justification && (
-                                        <p>
-                                          Justificativa: {resultado.justification}
-                                        </p>
-                                      )}
-
-                                      {resultado.observations && (
-                                        <p>
-                                          Observações: {resultado.observations}
-                                        </p>
-                                      )}
-
-                                      {resultado.completed_at && (
-                                        <small>
-                                          Registrado em:{" "}
-                                          {new Date(
-                                            resultado.completed_at
-                                          ).toLocaleString("pt-BR")}
-                                        </small>
-                                      )}
-                                    </div>
-                                  ))
-                                )}
-                              </div>
-
-                              <div style={{ marginTop: 14 }}>
-                                <h4>
-                                  <Package size={17} />
-                                  Peças solicitadas ({pecasVisita.length})
-                                </h4>
-
-                                {pecasVisita.length === 0 ? (
-                                  <p>Nenhuma peça solicitada.</p>
-                                ) : (
-                                  pecasVisita.map(peca => (
-                                    <div
-                                      key={peca.id}
-                                      style={{
-                                        borderTop: "1px solid #e5e7eb",
-                                        padding: "9px 0"
-                                      }}
-                                    >
-                                      <strong>{peca.part_name}</strong>
-                                      <p>Quantidade: {peca.quantity}</p>
-
-                                      {peca.part_code && (
-                                        <p>Código: {peca.part_code}</p>
-                                      )}
-
-                                      <p>Motivo: {peca.reason}</p>
-                                      <p>Status: {statusPeca(peca.status)}</p>
-
-                                      {peca.notes && (
-                                        <p>Observações: {peca.notes}</p>
-                                      )}
-                                    </div>
-                                  ))
-                                )}
-                              </div>
-
-                              <div style={{ marginTop: 14 }}>
-                                <h4>
-                                  <CheckCircle2 size={17} />
-                                  Histórico de aprovação ({aprovacoesVisita.length})
-                                </h4>
-
-                                {aprovacoesVisita.length === 0 ? (
-                                  <p>Ainda não há decisão registrada.</p>
-                                ) : (
-                                  aprovacoesVisita.map(aprovacao => (
-                                    <div
-                                      key={aprovacao.id}
-                                      style={{
-                                        borderTop: "1px solid #e5e7eb",
-                                        padding: "9px 0"
-                                      }}
-                                    >
-                                      <strong>
-                                        {aprovacao.decision === "approved"
-                                          ? "Aprovado"
-                                          : "Devolvido para correção"}
-                                      </strong>
-
-                                      <p>
-                                        Data:{" "}
-                                        {new Date(
-                                          aprovacao.reviewed_at
-                                        ).toLocaleString("pt-BR")}
-                                      </p>
-
-                                      {aprovacao.comments && (
-                                        <p>
-                                          Comentários: {aprovacao.comments}
-                                        </p>
-                                      )}
-                                    </div>
-                                  ))
-                                )}
-                              </div>
-                            </div>
-                          );
-                        })
-                      )}
-                    </div>
-                  )}
-                </div>
+                  <strong>{tecnico.name}</strong>
+                  <span style={{ display: "block", fontSize: 13, marginTop: 4 }}>
+                    {total} manutenção(ões) no período
+                  </span>
+                  <span style={{ display: "block", fontSize: 12, marginTop: 5, color: "#64748b" }}>
+                    {contarStatus(tecnico.id, "scheduled")} pendentes ·{" "}
+                    {contarStatus(tecnico.id, "in_progress")} em andamento ·{" "}
+                    {contarStatus(tecnico.id, "approved")} aprovadas
+                  </span>
+                </button>
               );
             })}
           </div>
@@ -984,21 +715,247 @@ export default function Planejamento() {
       </div>
 
       <div className="card">
-        <h3>
-          <Plus size={20} />
-          Adicionar visitas
-        </h3>
+        <h3><ClipboardList size={20} /> Manutenções do técnico</h3>
+
+        {tecnicoSelecionado && (
+          <p>
+            Responsável: <strong>{tecnicoSelecionado.name}</strong>
+          </p>
+        )}
+
+        <button
+          type="button"
+          className="nav-button"
+          onClick={() => void carregarVisitas()}
+          disabled={carregandoPainel}
+        >
+          <RefreshCw size={16} /> Atualizar lista
+        </button>
+
+        <div
+          style={{
+            maxHeight: 430,
+            overflowY: "auto",
+            display: "grid",
+            gap: 10,
+            marginTop: 14,
+            paddingRight: 4
+          }}
+        >
+          {!tecnicoId ? (
+            <p>Selecione um técnico.</p>
+          ) : visitasDoTecnico.length === 0 ? (
+            <p>Nenhuma manutenção cadastrada para este técnico neste período.</p>
+          ) : (
+            visitasDoTecnico.map(visita => {
+              const expandida = visitaExpandida === visita.id;
+              const pecasVisita = pecas.filter(
+                item => item.plan_item_id === visita.id
+              );
+              const resultadosVisita = resultados.filter(
+                item => item.plan_item_id === visita.id
+              );
+              const aprovacoesVisita = aprovacoes.filter(
+                item => item.plan_item_id === visita.id
+              );
+
+              const clienteId = elevadores.find(
+                item => item.id === visita.elevator_id
+              )?.client_id || "";
+
+              return (
+                <div
+                  key={visita.id}
+                  style={{
+                    border: "1px solid #d1d5db",
+                    borderRadius: 10,
+                    background: "#ffffff",
+                    overflow: "hidden"
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => alternarVisita(visita.id)}
+                    style={{
+                      width: "100%",
+                      border: 0,
+                      background: "transparent",
+                      padding: 12,
+                      textAlign: "left",
+                      color: "#1e293b",
+                      cursor: "pointer"
+                    }}
+                  >
+                    <div style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      gap: 8
+                    }}>
+                      <strong>{nomeElevador(visita.elevator_id)}</strong>
+                      <span style={{
+                        color: corStatus(visita.status),
+                        fontSize: 12,
+                        fontWeight: 700,
+                        whiteSpace: "nowrap"
+                      }}>
+                        {statusVisita(visita.status)}
+                      </span>
+                    </div>
+
+                    <small style={{ display: "block", color: "#64748b", marginTop: 5 }}>
+                      {nomeCliente(clienteId)}
+                    </small>
+
+                    <div style={{
+                      display: "flex",
+                      flexWrap: "wrap",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      gap: 8,
+                      marginTop: 9
+                    }}>
+                      <small style={{ color: "#475569" }}>
+                        {visita.scheduled_date
+                          ? new Date(`${visita.scheduled_date}T12:00:00`).toLocaleDateString("pt-BR")
+                          : "Data a definir"}
+                        {" · "}
+                        {visita.scheduled_time || "Horário a definir"}
+                      </small>
+
+                      {possuiPecaPendente(visita.id) ? (
+                        <span style={{
+                          color: "#b91c1c",
+                          background: "#fee2e2",
+                          borderRadius: 20,
+                          padding: "4px 8px",
+                          fontSize: 11,
+                          fontWeight: 700
+                        }}>
+                          <Package size={12} style={{ display: "inline", verticalAlign: "middle" }} /> Peça para trocar
+                        </span>
+                      ) : (
+                        <span style={{
+                          color: "#64748b",
+                          fontSize: 11
+                        }}>
+                          {quantidadePecas(visita.id) > 0
+                            ? "Peças registradas"
+                            : "Sem peças solicitadas"}
+                        </span>
+                      )}
+
+                      {expandida
+                        ? <ChevronUp size={17} />
+                        : <ChevronDown size={17} />}
+                    </div>
+                  </button>
+
+                  {expandida && (
+                    <div style={{
+                      borderTop: "1px solid #e2e8f0",
+                      padding: 12,
+                      background: "#f8fafc"
+                    }}>
+                      <p><strong>Frequência:</strong> {visita.frequency}</p>
+                      <p><strong>Status:</strong> {statusVisita(visita.status)}</p>
+
+                      {visita.instructions && (
+                        <p><strong>Instruções:</strong> {visita.instructions}</p>
+                      )}
+
+                      <h4><ClipboardList size={16} /> Checklist ({resultadosVisita.length})</h4>
+
+                      {resultadosVisita.length === 0 ? (
+                        <p>Checklist ainda não preenchido.</p>
+                      ) : (
+                        resultadosVisita.map(resultado => (
+                          <div key={resultado.id} style={{
+                            padding: "8px 0",
+                            borderTop: "1px solid #e2e8f0"
+                          }}>
+                            <strong>{nomeChecklist(resultado.checklist_item_id)}</strong>
+                            <p>Resultado: {resultadoChecklist(resultado.result)}</p>
+                            {resultado.justification && <p>Justificativa: {resultado.justification}</p>}
+                            {resultado.observations && <p>Observações: {resultado.observations}</p>}
+                            {resultado.completed_at && (
+                              <small>
+                                Registrado em: {new Date(resultado.completed_at).toLocaleString("pt-BR")}
+                              </small>
+                            )}
+                          </div>
+                        ))
+                      )}
+
+                      <h4><Package size={16} /> Peças ({pecasVisita.length})</h4>
+
+                      {pecasVisita.length === 0 ? (
+                        <p>Nenhuma peça solicitada.</p>
+                      ) : (
+                        pecasVisita.map(peca => (
+                          <div key={peca.id} style={{
+                            padding: "8px 0",
+                            borderTop: "1px solid #e2e8f0"
+                          }}>
+                            <strong>{peca.part_name}</strong>
+                            <p>Quantidade: {peca.quantity}</p>
+                            {peca.part_code && <p>Código: {peca.part_code}</p>}
+                            <p>Motivo: {peca.reason}</p>
+                            <p>Status: {statusPeca(peca.status)}</p>
+                            {peca.notes && <p>Observações: {peca.notes}</p>}
+                          </div>
+                        ))
+                      )}
+
+                      <h4>Histórico de aprovação ({aprovacoesVisita.length})</h4>
+
+                      {aprovacoesVisita.length === 0 ? (
+                        <p>Ainda não há decisão registrada.</p>
+                      ) : (
+                        aprovacoesVisita.map(aprovacao => (
+                          <div key={aprovacao.id} style={{
+                            padding: "8px 0",
+                            borderTop: "1px solid #e2e8f0"
+                          }}>
+                            <strong>
+                              {aprovacao.decision === "approved"
+                                ? "Aprovado"
+                                : "Devolvido para correção"}
+                            </strong>
+                            <p>
+                              Data: {new Date(aprovacao.reviewed_at).toLocaleString("pt-BR")}
+                            </p>
+                            {aprovacao.comments && <p>Comentários: {aprovacao.comments}</p>}
+                          </div>
+                        ))
+                      )}
+
+                      <p style={{ color: "#64748b", fontSize: 12, marginTop: 12 }}>
+                        Fotos e vídeos serão integrados nesta área na próxima etapa.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+      </div>
+
+      <div className="card">
+        <h3><Plus size={20} /> Adicionar visitas</h3>
 
         <label>Técnico responsável</label>
         <select
           value={tecnicoId}
-          onChange={event => setTecnicoId(event.target.value)}
+          onChange={event => {
+            setTecnicoId(event.target.value);
+            setVisitaExpandida(null);
+          }}
         >
           <option value="">Selecione um técnico</option>
           {tecnicos.map(tecnico => (
-            <option key={tecnico.id} value={tecnico.id}>
-              {tecnico.name}
-            </option>
+            <option key={tecnico.id} value={tecnico.id}>{tecnico.name}</option>
           ))}
         </select>
 
@@ -1008,8 +965,7 @@ export default function Planejamento() {
             className={modo === "individual" ? "primary" : "nav-button"}
             onClick={() => setModo("individual")}
           >
-            <Plus size={17} />
-            Individual
+            <Plus size={17} /> Individual
           </button>
 
           <button
@@ -1017,8 +973,7 @@ export default function Planejamento() {
             className={modo === "lote" ? "primary" : "nav-button"}
             onClick={() => setModo("lote")}
           >
-            <Layers size={17} />
-            Em lote
+            <Layers size={17} /> Em lote
           </button>
         </div>
 
@@ -1044,17 +999,14 @@ export default function Planejamento() {
               <p>Pesquise e selecione os elevadores desejados:</p>
 
               <div style={{ position: "relative", marginBottom: 12 }}>
-                <Search
-                  size={19}
-                  style={{
-                    position: "absolute",
-                    left: 12,
-                    top: "50%",
-                    transform: "translateY(-50%)",
-                    color: "#64748b",
-                    pointerEvents: "none"
-                  }}
-                />
+                <Search size={19} style={{
+                  position: "absolute",
+                  left: 12,
+                  top: "50%",
+                  transform: "translateY(-50%)",
+                  color: "#64748b",
+                  pointerEvents: "none"
+                }} />
 
                 <input
                   type="search"
@@ -1069,77 +1021,42 @@ export default function Planejamento() {
                 />
               </div>
 
-              <div
-                style={{
-                  border: "1px solid #cbd5e1",
-                  borderRadius: 10,
-                  maxHeight: 320,
-                  overflowY: "auto",
-                  background: "#ffffff",
-                  padding: 8
-                }}
-              >
+              <div style={{
+                border: "1px solid #cbd5e1",
+                borderRadius: 10,
+                maxHeight: 320,
+                overflowY: "auto",
+                background: "#ffffff",
+                padding: 8
+              }}>
                 {elevadoresFiltrados.length === 0 ? (
-                  <p style={{ color: "#475569", padding: 10 }}>
-                    Nenhum elevador encontrado.
-                  </p>
+                  <p>Nenhum elevador encontrado.</p>
                 ) : (
                   elevadoresFiltrados.map(elevador => {
-                    const selecionado =
-                      elevadoresSelecionados.includes(elevador.id);
+                    const selecionado = elevadoresSelecionados.includes(elevador.id);
 
                     return (
-                      <label
-                        key={elevador.id}
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 12,
-                          padding: "13px 10px",
-                          borderBottom: "1px solid #e2e8f0",
-                          background: selecionado ? "#eff6ff" : "#ffffff",
-                          color: "#1e293b",
-                          cursor: "pointer",
-                          width: "100%",
-                          boxSizing: "border-box"
-                        }}
-                      >
+                      <label key={elevador.id} style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 12,
+                        padding: "13px 10px",
+                        borderBottom: "1px solid #e2e8f0",
+                        background: selecionado ? "#eff6ff" : "#ffffff",
+                        color: "#1e293b",
+                        cursor: "pointer"
+                      }}>
                         <input
                           type="checkbox"
                           checked={selecionado}
                           onChange={() => alternarElevador(elevador.id)}
-                          style={{
-                            width: 20,
-                            height: 20,
-                            flexShrink: 0,
-                            accentColor: "#2563eb"
-                          }}
+                          style={{ width: 20, height: 20, flexShrink: 0 }}
                         />
-
-                        <span
-                          style={{
-                            display: "block",
-                            flex: 1,
-                            minWidth: 0,
-                            color: "#1e293b"
-                          }}
-                        >
-                          <strong
-                            style={{
-                              display: "block",
-                              color: "#0f172a"
-                            }}
-                          >
-                            {elevador.identification ||
-                              "Elevador sem identificação"}
+                        <span style={{ minWidth: 0 }}>
+                          <strong style={{ display: "block" }}>
+                            {elevador.identification || "Elevador sem identificação"}
                           </strong>
-
-                          <small
-                            style={{
-                              display: "block",
-                              color: "#64748b"
-                            }}
-                          >
+                          <small style={{ color: "#64748b" }}>
                             {nomeCliente(elevador.client_id)}
                           </small>
                         </span>
@@ -1156,11 +1073,9 @@ export default function Planejamento() {
               <button
                 type="button"
                 className="nav-button"
-                onClick={() =>
-                  setElevadoresSelecionados(
-                    elevadoresFiltrados.map(item => item.id)
-                  )
-                }
+                onClick={() => setElevadoresSelecionados(
+                  elevadoresFiltrados.map(item => item.id)
+                )}
                 disabled={elevadoresFiltrados.length === 0}
               >
                 Selecionar todos os resultados
@@ -1199,9 +1114,7 @@ export default function Planejamento() {
             onChange={event => setFrequencia(event.target.value)}
           >
             {frequencias.map(item => (
-              <option key={item} value={item}>
-                {item}
-              </option>
+              <option key={item} value={item}>{item}</option>
             ))}
           </select>
 
@@ -1225,47 +1138,6 @@ export default function Planejamento() {
                 : "Adicionar visitas selecionadas"}
           </button>
         </form>
-      </div>
-
-      <div className="card">
-        <h3>
-          <ClipboardList size={20} />
-          Visitas do técnico selecionado
-        </h3>
-
-        <button
-          className="nav-button"
-          onClick={() => void carregarVisitas()}
-          disabled={carregandoPainel}
-        >
-          <RefreshCw size={16} />
-          Atualizar acompanhamento
-        </button>
-
-        {!tecnicoId ? (
-          <p>Selecione um técnico para consultar as visitas.</p>
-        ) : visitasDoTecnico.length === 0 ? (
-          <p>Nenhuma visita cadastrada neste planejamento.</p>
-        ) : (
-          <div style={{ display: "grid", gap: 12, marginTop: 16 }}>
-            {visitasDoTecnico.map(visita => (
-              <div
-                key={visita.id}
-                style={{
-                  border: "1px solid #d1d5db",
-                  borderRadius: 10,
-                  padding: 12
-                }}
-              >
-                <strong>{nomeElevador(visita.elevator_id)}</strong>
-                <p>Data: {visita.scheduled_date || "A definir"}</p>
-                <p>Horário: {visita.scheduled_time || "A definir"}</p>
-                <p>Frequência: {visita.frequency}</p>
-                <p>Status: {statusVisita(visita.status)}</p>
-              </div>
-            ))}
-          </div>
-        )}
       </div>
     </div>
   );
