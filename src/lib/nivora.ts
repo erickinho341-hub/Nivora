@@ -44,6 +44,14 @@ export interface Technician {
   phone: string;
   qualifications: string[];
   available: boolean;
+
+  code?: string;
+  email?: string;
+  professionalRegistration?: string;
+  admissionDate?: string;
+  serviceRegion?: string;
+  certifications?: string[];
+  status?: "active" | "inactive" | "on_leave";
 }
 
 export interface TechnicalEvent {
