@@ -3,12 +3,12 @@ import { useEffect, useState } from "react";
 import type {
   Technician,
   TechnicianPresence,
-  MaintenanceOrder
+  MaintenanceOrder,
+  TechnicianAvailability
 } from "../lib/nivora";
 
 import {
   getCollection,
-  getTechnicianPresence,
   saveCollection
 } from "../lib/storage";
 
@@ -64,6 +64,18 @@ type TechnicianRow = {
   photo_path: string | null;
 };
 
+type PresenceRow = {
+  id: string;
+  company_id: string;
+  technician_id: string;
+  is_online: boolean;
+  availability: TechnicianAvailability;
+  last_seen_at: string | null;
+  availability_updated_at: string | null;
+  active_order_id: string | null;
+  location_permission: boolean;
+};
+
 function converterTecnico(row: TechnicianRow): Technician {
   return {
     id: row.id,
@@ -83,8 +95,34 @@ function converterTecnico(row: TechnicianRow): Technician {
   };
 }
 
+function converterPresenca(row: PresenceRow): TechnicianPresence {
+  return {
+    id: row.id,
+    companyId: row.company_id,
+    technicianId: row.technician_id,
+    isOnline: row.is_online,
+    availability: row.availability,
+    lastSeenAt: row.last_seen_at,
+    availabilityUpdatedAt: row.availability_updated_at,
+    activeOrderId: row.active_order_id,
+    locationPermission: row.location_permission
+  };
+}
+
 function uuidValido(valor: string) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(valor);
+}
+
+function formatarData(data: string | null | undefined) {
+  if (!data) return "Sem registro";
+
+  const valor = new Date(data);
+
+  if (Number.isNaN(valor.getTime())) {
+    return "Sem registro";
+  }
+
+  return valor.toLocaleString("pt-BR");
 }
 
 export default function Tecnicos() {
@@ -164,18 +202,41 @@ export default function Tecnicos() {
 
       await migrarTecnicosAntigos(idEmpresa);
 
-      const { data, error } = await db
-        .from("technicians")
-        .select("*")
-        .eq("company_id", idEmpresa)
-        .order("name", { ascending: true });
+      const [
+        resultadoTecnicos,
+        resultadoPresencas
+      ] = await Promise.all([
+        db
+          .from("technicians")
+          .select("*")
+          .eq("company_id", idEmpresa)
+          .order("name", { ascending: true }),
 
-      if (error) throw error;
+        db
+          .from("technician_presence")
+          .select("*")
+          .eq("company_id", idEmpresa)
+      ]);
 
-      const lista = ((data || []) as TechnicianRow[]).map(converterTecnico);
+      if (resultadoTecnicos.error) {
+        throw resultadoTecnicos.error;
+      }
+
+      if (resultadoPresencas.error) {
+        throw resultadoPresencas.error;
+      }
+
+      const lista = (
+        (resultadoTecnicos.data || []) as TechnicianRow[]
+      ).map(converterTecnico);
+
+      const listaPresencas = (
+        (resultadoPresencas.data || []) as PresenceRow[]
+      ).map(converterPresenca);
 
       setTecnicos(lista);
-      setPresencas(getTechnicianPresence(idEmpresa));
+      setPresencas(listaPresencas);
+
       setOrdens(
         getCollection<MaintenanceOrder>("ordens", idEmpresa)
       );
@@ -660,7 +721,17 @@ export default function Tecnicos() {
             <p>Código: {tecnico.code || "Não informado"}</p>
             <p>
               Última atividade:{" "}
-              {presenca?.lastSeenAt || "Sem registro"}
+              {formatarData(presenca?.lastSeenAt)}
+            </p>
+            <p>
+              Disponibilidade:{" "}
+              {presenca?.availability === "available"
+                ? "Disponível"
+                : presenca?.availability === "busy"
+                  ? "Em atendimento"
+                  : presenca?.availability === "unavailable"
+                    ? "Indisponível"
+                    : "Sem registro"}
             </p>
             <p>
               Atendimentos em andamento:{" "}
