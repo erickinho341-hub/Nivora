@@ -3,11 +3,18 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 
 import { database } from "../lib/database";
+
 import {
   PlusCircle,
   RefreshCw,
   Building2,
-  Save
+  Save,
+  ArrowLeft,
+  ClipboardList,
+  History,
+  CalendarDays,
+  UserRound,
+  FileText
 } from "lucide-react";
 
 interface Cliente {
@@ -26,6 +33,25 @@ interface Elevador {
   status: string;
 }
 
+interface Ocorrencia {
+  id: string;
+  event_type: string;
+  description: string;
+  created_at: string;
+}
+
+interface OrdemManutencao {
+  id: string;
+  technician_id: string | null;
+  type: string;
+  status: string;
+  title: string;
+  description: string | null;
+  urgency: string;
+  scheduled_at: string | null;
+  created_at: string;
+}
+
 const campoStyle = {
   width: "100%",
   padding: "12px",
@@ -35,6 +61,57 @@ const campoStyle = {
   boxSizing: "border-box" as const,
   fontSize: "14px"
 };
+
+function formatarData(data: string) {
+  return new Date(data).toLocaleString("pt-BR", {
+    dateStyle: "short",
+    timeStyle: "short"
+  });
+}
+
+function nomeTipo(valor: string | null) {
+  if (valor === "passenger") return "Passageiros";
+  if (valor === "cargo") return "Carga";
+  return "Não informado";
+}
+
+function nomeStatus(valor: string) {
+  const nomes: Record<string, string> = {
+    operational: "Em operação",
+    unavailable: "Indisponível",
+    under_review: "Em análise",
+    unknown: "Não verificado",
+    open: "Aberta",
+    in_progress: "Em andamento",
+    completed: "Concluída",
+    cancelled: "Cancelada",
+    preventive: "Preventiva",
+    corrective: "Corretiva"
+  };
+
+  return nomes[valor] || valor;
+}
+
+function corStatus(valor: string) {
+  if (valor === "operational" || valor === "completed") {
+    return {
+      background: "#dcfce7",
+      color: "#166534"
+    };
+  }
+
+  if (valor === "unavailable" || valor === "cancelled") {
+    return {
+      background: "#fee2e2",
+      color: "#991b1b"
+    };
+  }
+
+  return {
+    background: "#fef3c7",
+    color: "#92400e"
+  };
+}
 
 export default function Elevadores() {
   const [clientes, setClientes] = useState<Cliente[]>([]);
@@ -49,7 +126,14 @@ export default function Elevadores() {
   const [numeroSerie, setNumeroSerie] = useState("");
   const [status, setStatus] = useState("unknown");
 
+  const [elevadorSelecionado, setElevadorSelecionado] =
+    useState<Elevador | null>(null);
+
+  const [ocorrencias, setOcorrencias] = useState<Ocorrencia[]>([]);
+  const [ordens, setOrdens] = useState<OrdemManutencao[]>([]);
+
   const [carregando, setCarregando] = useState(true);
+  const [carregandoFicha, setCarregandoFicha] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
   const [mensagem, setMensagem] = useState("");
@@ -129,9 +213,51 @@ export default function Elevadores() {
     carregarDados();
   }, []);
 
-  async function cadastrarElevador(
-    event: FormEvent<HTMLFormElement>
-  ) {
+  async function abrirFicha(elevador: Elevador) {
+    if (!database) return;
+
+    setElevadorSelecionado(elevador);
+    setOcorrencias([]);
+    setOrdens([]);
+    setErro("");
+    setCarregandoFicha(true);
+
+    try {
+      const [eventosResult, ordensResult] = await Promise.all([
+        database
+          .from("technical_events")
+          .select("id, event_type, description, created_at")
+          .eq("company_id", companyId)
+          .eq("elevator_id", elevador.id)
+          .order("created_at", { ascending: false }),
+
+        database
+          .from("maintenance_orders")
+          .select(
+            "id, technician_id, type, status, title, description, urgency, scheduled_at, created_at"
+          )
+          .eq("company_id", companyId)
+          .eq("elevator_id", elevador.id)
+          .order("created_at", { ascending: false })
+      ]);
+
+      if (eventosResult.error) throw eventosResult.error;
+      if (ordensResult.error) throw ordensResult.error;
+
+      setOcorrencias((eventosResult.data || []) as Ocorrencia[]);
+      setOrdens((ordensResult.data || []) as OrdemManutencao[]);
+    } catch (error) {
+      setErro(
+        error instanceof Error
+          ? error.message
+          : "Não foi possível carregar o histórico técnico."
+      );
+    } finally {
+      setCarregandoFicha(false);
+    }
+  }
+
+  async function cadastrarElevador(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (!database || !companyId) {
@@ -196,21 +322,164 @@ export default function Elevadores() {
       || "Cliente não encontrado";
   }
 
-  function nomeTipo(valor: string | null) {
-    if (valor === "passenger") return "Passageiros";
-    if (valor === "cargo") return "Carga";
-    return "Não informado";
-  }
+  if (elevadorSelecionado) {
+    const elevador = elevadorSelecionado;
 
-  function nomeStatus(valor: string) {
-    const nomes: Record<string, string> = {
-      operational: "Em operação",
-      unavailable: "Indisponível",
-      under_review: "Em análise",
-      unknown: "Não verificado"
-    };
+    return (
+      <section className="module-page">
+        <button
+          className="nav-button"
+          onClick={() => {
+            setElevadorSelecionado(null);
+            setErro("");
+          }}
+        >
+          <ArrowLeft size={18} />
+          Voltar aos elevadores
+        </button>
 
-    return nomes[valor] || valor;
+        <div className="card">
+          <Building2 size={36} />
+
+          <h2>{elevador.identification}</h2>
+
+          <span
+            style={{
+              display: "inline-block",
+              padding: "6px 10px",
+              borderRadius: "20px",
+              ...corStatus(elevador.status)
+            }}
+          >
+            {nomeStatus(elevador.status)}
+          </span>
+
+          <p>
+            Cliente: {nomeCliente(elevador.client_id)}
+          </p>
+
+          <p>
+            Tipo: {nomeTipo(elevador.elevator_type)}
+          </p>
+
+          <p>
+            Fabricante: {elevador.manufacturer || "Não informado"}
+          </p>
+
+          <p>
+            Modelo: {elevador.model || "Não informado"}
+          </p>
+
+          <p>
+            Número de série: {elevador.serial_number || "Não informado"}
+          </p>
+        </div>
+
+        {erro && (
+          <div
+            style={{
+              padding: "12px",
+              marginBottom: "16px",
+              borderRadius: "8px",
+              background: "#fee2e2",
+              color: "#991b1b"
+            }}
+          >
+            {erro}
+          </div>
+        )}
+
+        {carregandoFicha ? (
+          <div className="card">
+            Carregando histórico técnico...
+          </div>
+        ) : (
+          <>
+            <div className="card">
+              <h3>
+                <History size={20} />
+                Histórico de ocorrências
+              </h3>
+
+              {ocorrencias.length === 0 ? (
+                <p>Nenhuma ocorrência registrada para este elevador.</p>
+              ) : (
+                <>
+                  <p>Total de ocorrências: {ocorrencias.length}</p>
+
+                  {ocorrencias.map(ocorrencia => (
+                    <div className="card" key={ocorrencia.id}>
+                      <strong>{ocorrencia.event_type}</strong>
+
+                      <p>{ocorrencia.description}</p>
+
+                      <small>
+                        {formatarData(ocorrencia.created_at)}
+                      </small>
+                    </div>
+                  ))}
+                </>
+              )}
+            </div>
+
+            <div className="card">
+              <h3>
+                <ClipboardList size={20} />
+                Ordens de manutenção
+              </h3>
+
+              {ordens.length === 0 ? (
+                <p>Nenhuma ordem de manutenção registrada.</p>
+              ) : (
+                <>
+                  <p>Total de ordens: {ordens.length}</p>
+
+                  {ordens.map(ordem => (
+                    <div className="card" key={ordem.id}>
+                      <strong>{ordem.title}</strong>
+
+                      <p>
+                        Tipo: {nomeStatus(ordem.type)}
+                      </p>
+
+                      <p>
+                        Situação: {nomeStatus(ordem.status)}
+                      </p>
+
+                      <p>
+                        Urgência: {ordem.urgency}
+                      </p>
+
+                      {ordem.description && (
+                        <p>{ordem.description}</p>
+                      )}
+
+                      {ordem.technician_id && (
+                        <p>
+                          <UserRound size={15} />
+                          Técnico vinculado à ordem
+                        </p>
+                      )}
+
+                      {ordem.scheduled_at && (
+                        <p>
+                          <CalendarDays size={15} />
+                          Agendamento: {formatarData(ordem.scheduled_at)}
+                        </p>
+                      )}
+
+                      <small>
+                        Criada em: {formatarData(ordem.created_at)}
+                      </small>
+                    </div>
+                  ))}
+                </>
+              )}
+            </div>
+          </>
+        )}
+      </section>
+    );
   }
 
   return (
@@ -273,6 +542,7 @@ export default function Elevadores() {
           >
             <div>
               <label>Cliente responsável *</label>
+
               <select
                 style={campoStyle}
                 value={clienteId}
@@ -280,6 +550,7 @@ export default function Elevadores() {
                 required
               >
                 <option value="">Selecione um cliente</option>
+
                 {clientes.map(cliente => (
                   <option key={cliente.id} value={cliente.id}>
                     {cliente.name}
@@ -290,12 +561,11 @@ export default function Elevadores() {
 
             <div>
               <label>Identificação do elevador *</label>
+
               <input
                 style={campoStyle}
                 value={identificacao}
-                onChange={event =>
-                  setIdentificacao(event.target.value)
-                }
+                onChange={event => setIdentificacao(event.target.value)}
                 placeholder="Ex.: Elevador social 01"
                 required
               />
@@ -303,6 +573,7 @@ export default function Elevadores() {
 
             <div>
               <label>Tipo de elevador</label>
+
               <select
                 style={campoStyle}
                 value={tipo}
@@ -315,6 +586,7 @@ export default function Elevadores() {
 
             <div>
               <label>Fabricante</label>
+
               <input
                 style={campoStyle}
                 value={fabricante}
@@ -325,6 +597,7 @@ export default function Elevadores() {
 
             <div>
               <label>Modelo</label>
+
               <input
                 style={campoStyle}
                 value={modelo}
@@ -335,18 +608,18 @@ export default function Elevadores() {
 
             <div>
               <label>Número de série</label>
+
               <input
                 style={campoStyle}
                 value={numeroSerie}
-                onChange={event =>
-                  setNumeroSerie(event.target.value)
-                }
+                onChange={event => setNumeroSerie(event.target.value)}
                 placeholder="Número de série"
               />
             </div>
 
             <div>
               <label>Estado atual</label>
+
               <select
                 style={campoStyle}
                 value={status}
@@ -406,22 +679,23 @@ export default function Elevadores() {
             {elevadores.map(elevador => (
               <div className="card" key={elevador.id}>
                 <strong>{elevador.identification}</strong>
+
                 <p>Cliente: {nomeCliente(elevador.client_id)}</p>
+
                 <p>Tipo: {nomeTipo(elevador.elevator_type)}</p>
 
-                {elevador.manufacturer && (
-                  <p>Fabricante: {elevador.manufacturer}</p>
-                )}
+                <p>
+                  Estado: {nomeStatus(elevador.status)}
+                </p>
 
-                {elevador.model && (
-                  <p>Modelo: {elevador.model}</p>
-                )}
-
-                {elevador.serial_number && (
-                  <p>Número de série: {elevador.serial_number}</p>
-                )}
-
-                <p>Estado: {nomeStatus(elevador.status)}</p>
+                <button
+                  className="primary"
+                  onClick={() => abrirFicha(elevador)}
+                  style={{ marginTop: "10px" }}
+                >
+                  <FileText size={18} />
+                  Abrir ficha técnica
+                </button>
               </div>
             ))}
           </>
