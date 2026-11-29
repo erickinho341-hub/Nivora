@@ -50,6 +50,26 @@ const meses = [
   "Setembro", "Outubro", "Novembro", "Dezembro"
 ];
 
+function mensagemErro(error: unknown): string {
+  if (error && typeof error === "object") {
+    const item = error as {
+      message?: string;
+      details?: string;
+      hint?: string;
+      code?: string;
+    };
+
+    return [
+      item.message,
+      item.details ? `Detalhes: ${item.details}` : "",
+      item.hint ? `Orientação: ${item.hint}` : "",
+      item.code ? `Código: ${item.code}` : ""
+    ].filter(Boolean).join(" | ");
+  }
+
+  return String(error);
+}
+
 export default function Planejamento() {
   const hoje = new Date();
 
@@ -94,9 +114,8 @@ export default function Planejamento() {
         error: erroUsuario
       } = await database.auth.getUser();
 
-      if (erroUsuario || !user) {
-        throw new Error("Usuário não autenticado.");
-      }
+      if (erroUsuario) throw erroUsuario;
+      if (!user) throw new Error("Usuário não autenticado.");
 
       const { data: membro, error: erroMembro } = await database
         .from("company_members")
@@ -150,11 +169,7 @@ export default function Planejamento() {
         setTecnicoId(respostaTecnicos.data[0].id);
       }
     } catch (error) {
-      setErro(
-        error instanceof Error
-          ? error.message
-          : "Não foi possível carregar os dados."
-      );
+      setErro(`Erro ao carregar dados: ${mensagemErro(error)}`);
     } finally {
       setCarregando(false);
     }
@@ -165,8 +180,6 @@ export default function Planejamento() {
       setVisitas([]);
       return;
     }
-
-    setErro("");
 
     try {
       const { data: plano, error: erroPlano } = await database
@@ -201,11 +214,7 @@ export default function Planejamento() {
 
       setVisitas(data || []);
     } catch (error) {
-      setErro(
-        error instanceof Error
-          ? error.message
-          : "Não foi possível carregar as visitas."
-      );
+      setErro(`Erro ao carregar visitas: ${mensagemErro(error)}`);
     }
   }
 
@@ -248,8 +257,8 @@ export default function Planejamento() {
   }
 
   const elevadoresFiltrados = elevadores.filter(elevador => {
-    const cliente = nomeCliente(elevador.client_id);
-    const texto = `${elevador.identification} ${cliente}`.toLowerCase();
+    const texto =
+      `${elevador.identification} ${nomeCliente(elevador.client_id)}`.toLowerCase();
 
     return texto.includes(pesquisaElevador.toLowerCase().trim());
   });
@@ -293,12 +302,14 @@ export default function Planejamento() {
       .maybeSingle();
 
     if (erroBusca) throw erroBusca;
-
     if (existente) return existente.id;
 
     const {
-      data: { user }
+      data: { user },
+      error: erroUsuario
     } = await database.auth.getUser();
+
+    if (erroUsuario) throw erroUsuario;
 
     const { data, error } = await database
       .from("maintenance_plans")
@@ -401,11 +412,7 @@ export default function Planejamento() {
 
       await carregarVisitas();
     } catch (error) {
-      setErro(
-        error instanceof Error
-          ? error.message
-          : "Não foi possível salvar o planejamento."
-      );
+      setErro(`Erro ao salvar planejamento: ${mensagemErro(error)}`);
     } finally {
       setSalvando(false);
     }
@@ -424,7 +431,13 @@ export default function Planejamento() {
       </div>
 
       {erro && (
-        <div className="card" style={{ color: "#dc2626" }}>
+        <div
+          className="card"
+          style={{
+            color: "#dc2626",
+            overflowWrap: "anywhere"
+          }}
+        >
           {erro}
         </div>
       )}
@@ -547,6 +560,7 @@ export default function Planejamento() {
                     pointerEvents: "none"
                   }}
                 />
+
                 <input
                   type="search"
                   value={pesquisaElevador}
@@ -576,7 +590,8 @@ export default function Planejamento() {
                   </p>
                 ) : (
                   elevadoresFiltrados.map(elevador => {
-                    const selecionado = elevadoresSelecionados.includes(elevador.id);
+                    const selecionado =
+                      elevadoresSelecionados.includes(elevador.id);
 
                     return (
                       <label
@@ -614,10 +629,22 @@ export default function Planejamento() {
                             color: "#1e293b"
                           }}
                         >
-                          <strong style={{ display: "block", color: "#0f172a" }}>
-                            {elevador.identification || "Elevador sem identificação"}
+                          <strong
+                            style={{
+                              display: "block",
+                              color: "#0f172a"
+                            }}
+                          >
+                            {elevador.identification ||
+                              "Elevador sem identificação"}
                           </strong>
-                          <small style={{ display: "block", color: "#64748b" }}>
+
+                          <small
+                            style={{
+                              display: "block",
+                              color: "#64748b"
+                            }}
+                          >
                             {nomeCliente(elevador.client_id)}
                           </small>
                         </span>
@@ -634,9 +661,11 @@ export default function Planejamento() {
               <button
                 type="button"
                 className="nav-button"
-                onClick={() => setElevadoresSelecionados(
-                  elevadoresFiltrados.map(item => item.id)
-                )}
+                onClick={() =>
+                  setElevadoresSelecionados(
+                    elevadoresFiltrados.map(item => item.id)
+                  )
+                }
                 disabled={elevadoresFiltrados.length === 0}
               >
                 Selecionar todos os resultados
@@ -736,14 +765,18 @@ export default function Planejamento() {
                 <p>
                   Cliente:{" "}
                   {nomeCliente(
-                    elevadores.find(item => item.id === visita.elevator_id)?.client_id || ""
+                    elevadores.find(
+                      item => item.id === visita.elevator_id
+                    )?.client_id || ""
                   )}
                 </p>
 
                 <p>
                   Data:{" "}
                   {visita.scheduled_date
-                    ? new Date(`${visita.scheduled_date}T12:00:00`).toLocaleDateString("pt-BR")
+                    ? new Date(
+                        `${visita.scheduled_date}T12:00:00`
+                      ).toLocaleDateString("pt-BR")
                     : "A definir"}
                 </p>
 
