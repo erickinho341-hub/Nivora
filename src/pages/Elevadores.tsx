@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 
 import { database } from "../lib/database";
@@ -15,7 +15,13 @@ import {
   CalendarDays,
   UserRound,
   FileText,
-  AlertTriangle
+  AlertTriangle,
+  Search,
+  X,
+  Camera,
+  Image,
+  Download,
+  Eye
 } from "lucide-react";
 
 interface Cliente {
@@ -53,6 +59,13 @@ interface OrdemManutencao {
   created_at: string;
 }
 
+interface FotoOcorrencia {
+  name: string;
+  url: string;
+}
+
+const BUCKET_FOTOS = "nivora-ocorrencias";
+
 const campoStyle = {
   width: "100%",
   padding: "12px",
@@ -68,6 +81,14 @@ function formatarData(data: string) {
     dateStyle: "short",
     timeStyle: "short"
   });
+}
+
+function normalizar(valor: string) {
+  return valor
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
 }
 
 function nomeTipo(valor: string | null) {
@@ -114,6 +135,20 @@ function corStatus(valor: string) {
   };
 }
 
+function escaparHTML(valor: string) {
+  return valor.replace(/[&<>"']/g, caractere => {
+    const entidades: Record<string, string> = {
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;"
+    };
+
+    return entidades[caractere];
+  });
+}
+
 export default function Elevadores() {
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [elevadores, setElevadores] = useState<Elevador[]>([]);
@@ -127,6 +162,8 @@ export default function Elevadores() {
   const [numeroSerie, setNumeroSerie] = useState("");
   const [status, setStatus] = useState("unknown");
 
+  const [pesquisa, setPesquisa] = useState("");
+
   const [elevadorSelecionado, setElevadorSelecionado] =
     useState<Elevador | null>(null);
 
@@ -137,6 +174,13 @@ export default function Elevadores() {
     "Falha intermitente"
   );
   const [descricaoOcorrencia, setDescricaoOcorrencia] = useState("");
+  const [fotosSelecionadas, setFotosSelecionadas] = useState<File[]>([]);
+
+  const [ocorrenciaAberta, setOcorrenciaAberta] =
+    useState<Ocorrencia | null>(null);
+  const [fotosDaOcorrencia, setFotosDaOcorrencia] =
+    useState<FotoOcorrencia[]>([]);
+  const [carregandoFotos, setCarregandoFotos] = useState(false);
 
   const [carregando, setCarregando] = useState(true);
   const [carregandoFicha, setCarregandoFicha] = useState(false);
@@ -145,6 +189,28 @@ export default function Elevadores() {
 
   const [erro, setErro] = useState("");
   const [mensagem, setMensagem] = useState("");
+
+  const elevadoresFiltrados = useMemo(() => {
+    const termo = normalizar(pesquisa);
+
+    if (!termo) return elevadores;
+
+    return elevadores.filter(elevador => {
+      const cliente = nomeCliente(elevador.client_id);
+
+      const dados = [
+        elevador.identification,
+        cliente,
+        elevador.manufacturer || "",
+        elevador.model || "",
+        elevador.serial_number || ""
+      ];
+
+      return dados.some(valor =>
+        normalizar(valor).includes(termo)
+      );
+    });
+  }, [elevadores, clientes, pesquisa]);
 
   async function carregarDados() {
     if (!database) {
@@ -227,6 +293,7 @@ export default function Elevadores() {
     setElevadorSelecionado(elevador);
     setOcorrencias([]);
     setOrdens([]);
+    setOcorrenciaAberta(null);
     setErro("");
     setMensagem("");
     setCarregandoFicha(true);
@@ -266,6 +333,63 @@ export default function Elevadores() {
     }
   }
 
+  async function abrirDetalhesOcorrencia(ocorrencia: Ocorrencia) {
+    if (!database || !companyId || !elevadorSelecionado) return;
+
+    setOcorrenciaAberta(ocorrencia);
+    setFotosDaOcorrencia([]);
+    setErro("");
+    setCarregandoFotos(true);
+
+    try {
+      const pasta =
+        `${companyId}/${elevadorSelecionado.id}/${ocorrencia.id}`;
+
+      const { data, error } = await database.storage
+        .from(BUCKET_FOTOS)
+        .list(pasta);
+
+      if (error) throw error;
+
+      const arquivos = (data || []).filter(
+        arquivo => arquivo.name && !arquivo.name.startsWith(".")
+      );
+
+      if (arquivos.length === 0) {
+        setFotosDaOcorrencia([]);
+        return;
+      }
+
+      const fotos = await Promise.all(
+        arquivos.map(async arquivo => {
+          const caminho = `${pasta}/${arquivo.name}`;
+
+          const { data: urlData, error: urlError } =
+            await database.storage
+              .from(BUCKET_FOTOS)
+              .createSignedUrl(caminho, 3600);
+
+          if (urlError) throw urlError;
+
+          return {
+            name: arquivo.name,
+            url: urlData.signedUrl
+          };
+        })
+      );
+
+      setFotosDaOcorrencia(fotos);
+    } catch (error) {
+      setErro(
+        error instanceof Error
+          ? error.message
+          : "Não foi possível carregar as fotos."
+      );
+    } finally {
+      setCarregandoFotos(false);
+    }
+  }
+
   async function registrarOcorrencia(
     event: FormEvent<HTMLFormElement>
   ) {
@@ -281,12 +405,31 @@ export default function Elevadores() {
       return;
     }
 
+    if (fotosSelecionadas.length > 5) {
+      setErro("Selecione no máximo 5 fotos por ocorrência.");
+      return;
+    }
+
+    const tamanhoMaximo = 5 * 1024 * 1024;
+
+    for (const foto of fotosSelecionadas) {
+      if (!foto.type.startsWith("image/")) {
+        setErro("Todos os arquivos devem ser imagens.");
+        return;
+      }
+
+      if (foto.size > tamanhoMaximo) {
+        setErro("Cada foto deve ter no máximo 5 MB.");
+        return;
+      }
+    }
+
     setSalvandoOcorrencia(true);
     setErro("");
     setMensagem("");
 
     try {
-      const { error } = await database
+      const { data: evento, error } = await database
         .from("technical_events")
         .insert({
           company_id: companyId,
@@ -294,13 +437,51 @@ export default function Elevadores() {
           elevator_id: elevadorSelecionado.id,
           event_type: tipoOcorrencia,
           description: descricaoOcorrencia.trim()
-        });
+        })
+        .select("id")
+        .single();
 
       if (error) throw error;
 
+      let falhasUpload = 0;
+
+      for (let i = 0; i < fotosSelecionadas.length; i++) {
+        const foto = fotosSelecionadas[i];
+
+        const extensao = foto.name.split(".").pop() || "jpg";
+        const nomeArquivo =
+          `${Date.now()}-${i}.${extensao.replace(/[^a-zA-Z0-9]/g, "")}`;
+
+        const caminho =
+          `${companyId}/${elevadorSelecionado.id}/${evento.id}/${nomeArquivo}`;
+
+        const { error: uploadError } = await database.storage
+          .from(BUCKET_FOTOS)
+          .upload(caminho, foto, {
+            contentType: foto.type,
+            upsert: false
+          });
+
+        if (uploadError) {
+          falhasUpload++;
+        }
+      }
+
       setDescricaoOcorrencia("");
       setTipoOcorrencia("Falha intermitente");
-      setMensagem("Ocorrência registrada com sucesso!");
+      setFotosSelecionadas([]);
+
+      const inputFotos = document.getElementById(
+        "fotos-ocorrencia"
+      ) as HTMLInputElement | null;
+
+      if (inputFotos) inputFotos.value = "";
+
+      setMensagem(
+        falhasUpload > 0
+          ? `Ocorrência registrada, mas ${falhasUpload} foto(s) não puderam ser enviadas.`
+          : "Ocorrência e fotos registradas com sucesso!"
+      );
 
       await abrirFicha(elevadorSelecionado);
     } catch (error) {
@@ -311,6 +492,164 @@ export default function Elevadores() {
       );
     } finally {
       setSalvandoOcorrencia(false);
+    }
+  }
+
+  async function gerarPDF(ocorrencia: Ocorrencia) {
+    if (!elevadorSelecionado) return;
+
+    const janela = window.open("", "_blank");
+
+    if (!janela) {
+      setErro("Permita a abertura de janelas para gerar o relatório.");
+      return;
+    }
+
+    janela.document.write(`
+      <!DOCTYPE html>
+      <html lang="pt-BR">
+      <head>
+        <meta charset="UTF-8" />
+        <title>Relatório de ocorrência - NIVORA</title>
+        <style>
+          body {
+            font-family: Arial, sans-serif;
+            color: #172033;
+            padding: 32px;
+            line-height: 1.5;
+          }
+          h1 { color: #12345a; }
+          h2 {
+            border-bottom: 1px solid #ddd;
+            padding-bottom: 6px;
+            margin-top: 28px;
+          }
+          .linha { margin: 8px 0; }
+          .descricao {
+            white-space: pre-wrap;
+            border: 1px solid #ddd;
+            padding: 14px;
+            border-radius: 8px;
+          }
+          .fotos {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+          }
+          .fotos img {
+            width: 100%;
+            max-height: 300px;
+            object-fit: contain;
+            border: 1px solid #ddd;
+          }
+          .rodape {
+            margin-top: 40px;
+            font-size: 12px;
+            color: #666;
+          }
+          button {
+            padding: 12px 18px;
+            background: #12345a;
+            color: white;
+            border: 0;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-bottom: 20px;
+          }
+          @media print {
+            button { display: none; }
+            body { padding: 0; }
+          }
+        </style>
+      </head>
+      <body>
+        <button onclick="window.print()">Imprimir / Salvar como PDF</button>
+        <h1>NIVORA</h1>
+        <p>A memória técnica de cada elevador.</p>
+
+        <h2>Relatório de ocorrência</h2>
+
+        <div class="linha"><strong>Elevador:</strong>
+          ${escaparHTML(elevadorSelecionado.identification)}</div>
+        <div class="linha"><strong>Cliente:</strong>
+          ${escaparHTML(nomeCliente(elevadorSelecionado.client_id))}</div>
+        <div class="linha"><strong>Fabricante:</strong>
+          ${escaparHTML(elevadorSelecionado.manufacturer || "Não informado")}</div>
+        <div class="linha"><strong>Modelo:</strong>
+          ${escaparHTML(elevadorSelecionado.model || "Não informado")}</div>
+        <div class="linha"><strong>Número de série:</strong>
+          ${escaparHTML(elevadorSelecionado.serial_number || "Não informado")}</div>
+
+        <h2>Dados da ocorrência</h2>
+        <div class="linha"><strong>Tipo:</strong>
+          ${escaparHTML(ocorrencia.event_type)}</div>
+        <div class="linha"><strong>Data:</strong>
+          ${escaparHTML(formatarData(ocorrencia.created_at))}</div>
+        <div class="descricao">${escaparHTML(ocorrencia.description)}</div>
+
+        <h2>Fotos e evidências</h2>
+        <div id="fotos" class="fotos">Carregando fotos...</div>
+
+        <div class="rodape">
+          Documento gerado pelo NIVORA.
+          <br />Data de emissão: ${escaparHTML(new Date().toLocaleString("pt-BR"))}
+        </div>
+      </body>
+      </html>
+    `);
+
+    janela.document.close();
+
+    try {
+      if (!database || !companyId) {
+        throw new Error("Banco de dados não disponível.");
+      }
+
+      const pasta =
+        `${companyId}/${elevadorSelecionado.id}/${ocorrencia.id}`;
+
+      const { data, error } = await database.storage
+        .from(BUCKET_FOTOS)
+        .list(pasta);
+
+      if (error) throw error;
+
+      const arquivos = (data || []).filter(
+        arquivo => arquivo.name && !arquivo.name.startsWith(".")
+      );
+
+      const fotos = await Promise.all(
+        arquivos.map(async arquivo => {
+          const { data: urlData, error: urlError } =
+            await database.storage
+              .from(BUCKET_FOTOS)
+              .createSignedUrl(
+                `${pasta}/${arquivo.name}`,
+                3600
+              );
+
+          if (urlError) throw urlError;
+
+          return urlData.signedUrl;
+        })
+      );
+
+      const areaFotos = janela.document.getElementById("fotos");
+
+      if (areaFotos) {
+        areaFotos.innerHTML = fotos.length
+          ? fotos.map(url =>
+              `<img src="${url}" alt="Foto da ocorrência" />`
+            ).join("")
+          : "Nenhuma foto anexada.";
+      }
+    } catch {
+      const areaFotos = janela.document.getElementById("fotos");
+
+      if (areaFotos) {
+        areaFotos.textContent =
+          "Não foi possível carregar as fotos desta ocorrência.";
+      }
     }
   }
 
@@ -387,18 +726,23 @@ export default function Elevadores() {
         <button
           className="nav-button"
           onClick={() => {
-            setElevadorSelecionado(null);
+            if (ocorrenciaAberta) {
+              setOcorrenciaAberta(null);
+              setFotosDaOcorrencia([]);
+            } else {
+              setElevadorSelecionado(null);
+            }
+
             setErro("");
             setMensagem("");
           }}
         >
           <ArrowLeft size={18} />
-          Voltar aos elevadores
+          {ocorrenciaAberta ? "Voltar ao histórico" : "Voltar aos elevadores"}
         </button>
 
         <div className="card">
           <Building2 size={36} />
-
           <h2>{elevador.identification}</h2>
 
           <span
@@ -420,177 +764,275 @@ export default function Elevadores() {
         </div>
 
         {erro && (
-          <div
-            style={{
-              padding: "12px",
-              marginBottom: "16px",
-              borderRadius: "8px",
-              background: "#fee2e2",
-              color: "#991b1b"
-            }}
-          >
+          <div style={{
+            padding: "12px",
+            marginBottom: "16px",
+            borderRadius: "8px",
+            background: "#fee2e2",
+            color: "#991b1b"
+          }}>
             {erro}
           </div>
         )}
 
         {mensagem && (
-          <div
-            style={{
-              padding: "12px",
-              marginBottom: "16px",
-              borderRadius: "8px",
-              background: "#dcfce7",
-              color: "#166534"
-            }}
-          >
+          <div style={{
+            padding: "12px",
+            marginBottom: "16px",
+            borderRadius: "8px",
+            background: "#dcfce7",
+            color: "#166534"
+          }}>
             {mensagem}
           </div>
         )}
 
-        <div className="card">
-          <h3>
-            <AlertTriangle size={20} />
-            Registrar ocorrência
-          </h3>
+        {ocorrenciaAberta ? (
+          <div className="card">
+            <h3>
+              <FileText size={20} />
+              Detalhes da ocorrência
+            </h3>
 
-          <p>
-            Registre problemas relatados ou observados, inclusive
-            falhas intermitentes que já desapareceram.
-          </p>
+            <p><strong>Tipo:</strong> {ocorrenciaAberta.event_type}</p>
+            <p><strong>Data:</strong> {formatarData(ocorrenciaAberta.created_at)}</p>
 
-          <form
-            onSubmit={registrarOcorrencia}
-            style={{
-              display: "grid",
-              gap: "14px"
-            }}
-          >
-            <div>
-              <label>Tipo da ocorrência *</label>
+            <h4>Descrição</h4>
+            <p style={{ whiteSpace: "pre-wrap" }}>
+              {ocorrenciaAberta.description}
+            </p>
 
-              <select
-                style={campoStyle}
-                value={tipoOcorrencia}
-                onChange={event => setTipoOcorrencia(event.target.value)}
-                required
-              >
-                <option value="Falha intermitente">Falha intermitente</option>
-                <option value="Parada do elevador">Parada do elevador</option>
-                <option value="Problema na porta">Problema na porta</option>
-                <option value="Ruído ou vibração">Ruído ou vibração</option>
-                <option value="Problema de nivelamento">Problema de nivelamento</option>
-                <option value="Relato de passageiro">Relato de passageiro</option>
-                <option value="Outro">Outro</option>
-              </select>
-            </div>
+            <h4>
+              <Image size={18} />
+              Fotos e evidências
+            </h4>
 
-            <div>
-              <label>Descrição da ocorrência *</label>
-
-              <textarea
-                style={{
-                  ...campoStyle,
-                  minHeight: "120px",
-                  resize: "vertical"
-                }}
-                value={descricaoOcorrencia}
-                onChange={event =>
-                  setDescricaoOcorrencia(event.target.value)
-                }
-                placeholder="Descreva o que aconteceu, quando foi percebido e as informações relatadas..."
-                required
-              />
-            </div>
+            {carregandoFotos ? (
+              <p>Carregando fotos...</p>
+            ) : fotosDaOcorrencia.length === 0 ? (
+              <p>Nenhuma foto anexada a esta ocorrência.</p>
+            ) : (
+              <div style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))",
+                gap: "12px"
+              }}>
+                {fotosDaOcorrencia.map(foto => (
+                  <a
+                    key={foto.name}
+                    href={foto.url}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <img
+                      src={foto.url}
+                      alt="Foto da ocorrência"
+                      style={{
+                        width: "100%",
+                        height: "150px",
+                        objectFit: "cover",
+                        borderRadius: "8px"
+                      }}
+                    />
+                  </a>
+                ))}
+              </div>
+            )}
 
             <button
               className="primary"
-              type="submit"
-              disabled={salvandoOcorrencia || carregandoFicha}
+              onClick={() => gerarPDF(ocorrenciaAberta)}
+              style={{ marginTop: "20px" }}
             >
-              <Save size={18} />
-              {salvandoOcorrencia
-                ? "Registrando..."
-                : "Salvar ocorrência"}
+              <Download size={18} />
+              Gerar relatório em PDF
             </button>
-          </form>
-        </div>
-
-        {carregandoFicha ? (
-          <div className="card">
-            Carregando histórico técnico...
           </div>
         ) : (
           <>
             <div className="card">
               <h3>
-                <History size={20} />
-                Histórico de ocorrências
+                <AlertTriangle size={20} />
+                Registrar ocorrência
               </h3>
 
-              {ocorrencias.length === 0 ? (
-                <p>Nenhuma ocorrência registrada para este elevador.</p>
-              ) : (
-                <>
-                  <p>Total de ocorrências: {ocorrencias.length}</p>
+              <p>
+                Registre problemas relatados ou observados,
+                inclusive falhas intermitentes.
+              </p>
 
-                  {ocorrencias.map(ocorrencia => (
-                    <div className="card" key={ocorrencia.id}>
-                      <strong>{ocorrencia.event_type}</strong>
-                      <p>{ocorrencia.description}</p>
-                      <small>
-                        {formatarData(ocorrencia.created_at)}
-                      </small>
+              <form
+                onSubmit={registrarOcorrencia}
+                style={{ display: "grid", gap: "14px" }}
+              >
+                <div>
+                  <label>Tipo da ocorrência *</label>
+                  <select
+                    style={campoStyle}
+                    value={tipoOcorrencia}
+                    onChange={event => setTipoOcorrencia(event.target.value)}
+                    required
+                  >
+                    <option value="Falha intermitente">Falha intermitente</option>
+                    <option value="Parada do elevador">Parada do elevador</option>
+                    <option value="Problema na porta">Problema na porta</option>
+                    <option value="Ruído ou vibração">Ruído ou vibração</option>
+                    <option value="Problema de nivelamento">Problema de nivelamento</option>
+                    <option value="Relato de passageiro">Relato de passageiro</option>
+                    <option value="Outro">Outro</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label>Descrição da ocorrência *</label>
+                  <textarea
+                    style={{
+                      ...campoStyle,
+                      minHeight: "120px",
+                      resize: "vertical"
+                    }}
+                    value={descricaoOcorrencia}
+                    onChange={event => setDescricaoOcorrencia(event.target.value)}
+                    placeholder="Descreva o que aconteceu, quando foi percebido e as informações relatadas..."
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label>
+                    <Camera size={17} />
+                    Fotos da ocorrência
+                  </label>
+
+                  <input
+                    id="fotos-ocorrencia"
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    style={campoStyle}
+                    onChange={event =>
+                      setFotosSelecionadas(
+                        Array.from(event.target.files || [])
+                      )
+                    }
+                  />
+
+                  <small>
+                    Até 5 imagens, com limite de 5 MB por imagem.
+                  </small>
+
+                  {fotosSelecionadas.length > 0 && (
+                    <div style={{ marginTop: "10px" }}>
+                      {fotosSelecionadas.map((foto, indice) => (
+                        <p key={`${foto.name}-${indice}`}>
+                          <Image size={15} />
+                          {foto.name}
+                        </p>
+                      ))}
                     </div>
-                  ))}
-                </>
-              )}
+                  )}
+                </div>
+
+                <button
+                  className="primary"
+                  type="submit"
+                  disabled={salvandoOcorrencia || carregandoFicha}
+                >
+                  <Save size={18} />
+                  {salvandoOcorrencia
+                    ? "Registrando ocorrência e fotos..."
+                    : "Salvar ocorrência"}
+                </button>
+              </form>
             </div>
 
-            <div className="card">
-              <h3>
-                <ClipboardList size={20} />
-                Ordens de manutenção
-              </h3>
+            {carregandoFicha ? (
+              <div className="card">Carregando histórico técnico...</div>
+            ) : (
+              <>
+                <div className="card">
+                  <h3>
+                    <History size={20} />
+                    Histórico de ocorrências
+                  </h3>
 
-              {ordens.length === 0 ? (
-                <p>Nenhuma ordem de manutenção registrada.</p>
-              ) : (
-                <>
-                  <p>Total de ordens: {ordens.length}</p>
+                  {ocorrencias.length === 0 ? (
+                    <p>Nenhuma ocorrência registrada para este elevador.</p>
+                  ) : (
+                    <>
+                      <p>Total de ocorrências: {ocorrencias.length}</p>
 
-                  {ordens.map(ordem => (
-                    <div className="card" key={ordem.id}>
-                      <strong>{ordem.title}</strong>
-                      <p>Tipo: {nomeStatus(ordem.type)}</p>
-                      <p>Situação: {nomeStatus(ordem.status)}</p>
-                      <p>Urgência: {ordem.urgency}</p>
+                      {ocorrencias.map(ocorrencia => (
+                        <div
+                          className="card"
+                          key={ocorrencia.id}
+                          style={{ cursor: "pointer" }}
+                          onClick={() => abrirDetalhesOcorrencia(ocorrencia)}
+                        >
+                          <strong>{ocorrencia.event_type}</strong>
+                          <p>{ocorrencia.description}</p>
+                          <small>{formatarData(ocorrencia.created_at)}</small>
 
-                      {ordem.description && (
-                        <p>{ordem.description}</p>
-                      )}
+                          <p style={{
+                            color: "#2563eb",
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "6px"
+                          }}>
+                            <Eye size={16} />
+                            Abrir ocorrência e visualizar fotos
+                          </p>
+                        </div>
+                      ))}
+                    </>
+                  )}
+                </div>
 
-                      {ordem.technician_id && (
-                        <p>
-                          <UserRound size={15} />
-                          Técnico vinculado à ordem
-                        </p>
-                      )}
+                <div className="card">
+                  <h3>
+                    <ClipboardList size={20} />
+                    Ordens de manutenção
+                  </h3>
 
-                      {ordem.scheduled_at && (
-                        <p>
-                          <CalendarDays size={15} />
-                          Agendamento: {formatarData(ordem.scheduled_at)}
-                        </p>
-                      )}
+                  {ordens.length === 0 ? (
+                    <p>Nenhuma ordem de manutenção registrada.</p>
+                  ) : (
+                    <>
+                      <p>Total de ordens: {ordens.length}</p>
 
-                      <small>
-                        Criada em: {formatarData(ordem.created_at)}
-                      </small>
-                    </div>
-                  ))}
-                </>
-              )}
-            </div>
+                      {ordens.map(ordem => (
+                        <div className="card" key={ordem.id}>
+                          <strong>{ordem.title}</strong>
+                          <p>Tipo: {nomeStatus(ordem.type)}</p>
+                          <p>Situação: {nomeStatus(ordem.status)}</p>
+                          <p>Urgência: {ordem.urgency}</p>
+
+                          {ordem.description && <p>{ordem.description}</p>}
+
+                          {ordem.technician_id && (
+                            <p>
+                              <UserRound size={15} />
+                              Técnico vinculado à ordem
+                            </p>
+                          )}
+
+                          {ordem.scheduled_at && (
+                            <p>
+                              <CalendarDays size={15} />
+                              Agendamento: {formatarData(ordem.scheduled_at)}
+                            </p>
+                          )}
+
+                          <small>
+                            Criada em: {formatarData(ordem.created_at)}
+                          </small>
+                        </div>
+                      ))}
+                    </>
+                  )}
+                </div>
+              </>
+            )}
           </>
         )}
       </section>
@@ -609,29 +1051,25 @@ export default function Elevadores() {
       </p>
 
       {erro && (
-        <div
-          style={{
-            padding: "12px",
-            marginBottom: "16px",
-            borderRadius: "8px",
-            background: "#fee2e2",
-            color: "#991b1b"
-          }}
-        >
+        <div style={{
+          padding: "12px",
+          marginBottom: "16px",
+          borderRadius: "8px",
+          background: "#fee2e2",
+          color: "#991b1b"
+        }}>
           {erro}
         </div>
       )}
 
       {mensagem && (
-        <div
-          style={{
-            padding: "12px",
-            marginBottom: "16px",
-            borderRadius: "8px",
-            background: "#dcfce7",
-            color: "#166534"
-          }}
-        >
+        <div style={{
+          padding: "12px",
+          marginBottom: "16px",
+          borderRadius: "8px",
+          background: "#dcfce7",
+          color: "#166534"
+        }}>
           {mensagem}
         </div>
       )}
@@ -650,14 +1088,10 @@ export default function Elevadores() {
         ) : (
           <form
             onSubmit={cadastrarElevador}
-            style={{
-              display: "grid",
-              gap: "14px"
-            }}
+            style={{ display: "grid", gap: "14px" }}
           >
             <div>
               <label>Cliente responsável *</label>
-
               <select
                 style={campoStyle}
                 value={clienteId}
@@ -665,7 +1099,6 @@ export default function Elevadores() {
                 required
               >
                 <option value="">Selecione um cliente</option>
-
                 {clientes.map(cliente => (
                   <option key={cliente.id} value={cliente.id}>
                     {cliente.name}
@@ -676,7 +1109,6 @@ export default function Elevadores() {
 
             <div>
               <label>Identificação do elevador *</label>
-
               <input
                 style={campoStyle}
                 value={identificacao}
@@ -688,7 +1120,6 @@ export default function Elevadores() {
 
             <div>
               <label>Tipo de elevador</label>
-
               <select
                 style={campoStyle}
                 value={tipo}
@@ -701,7 +1132,6 @@ export default function Elevadores() {
 
             <div>
               <label>Fabricante</label>
-
               <input
                 style={campoStyle}
                 value={fabricante}
@@ -712,7 +1142,6 @@ export default function Elevadores() {
 
             <div>
               <label>Modelo</label>
-
               <input
                 style={campoStyle}
                 value={modelo}
@@ -723,7 +1152,6 @@ export default function Elevadores() {
 
             <div>
               <label>Número de série</label>
-
               <input
                 style={campoStyle}
                 value={numeroSerie}
@@ -734,7 +1162,6 @@ export default function Elevadores() {
 
             <div>
               <label>Estado atual</label>
-
               <select
                 style={campoStyle}
                 value={status}
@@ -760,14 +1187,13 @@ export default function Elevadores() {
       </div>
 
       <div className="card">
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            gap: "12px"
-          }}
-        >
+        <div style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          gap: "12px",
+          flexWrap: "wrap"
+        }}>
           <h3>
             <Building2 size={20} />
             Elevadores cadastrados
@@ -783,19 +1209,65 @@ export default function Elevadores() {
           </button>
         </div>
 
+        <div style={{ position: "relative", margin: "14px 0" }}>
+          <Search
+            size={18}
+            style={{
+              position: "absolute",
+              left: "12px",
+              top: "18px"
+            }}
+          />
+
+          <input
+            style={{
+              ...campoStyle,
+              paddingLeft: "40px",
+              paddingRight: "40px"
+            }}
+            value={pesquisa}
+            onChange={event => setPesquisa(event.target.value)}
+            placeholder="Pesquisar por elevador, cliente, fabricante, modelo ou série..."
+          />
+
+          {pesquisa && (
+            <button
+              type="button"
+              onClick={() => setPesquisa("")}
+              aria-label="Limpar pesquisa"
+              style={{
+                position: "absolute",
+                right: "8px",
+                top: "12px",
+                border: 0,
+                background: "transparent",
+                cursor: "pointer"
+              }}
+            >
+              <X size={18} />
+            </button>
+          )}
+        </div>
+
         {carregando ? (
           <p>Carregando elevadores...</p>
         ) : elevadores.length === 0 ? (
           <p>Nenhum elevador cadastrado nesta empresa.</p>
+        ) : elevadoresFiltrados.length === 0 ? (
+          <p>Nenhum elevador encontrado para essa pesquisa.</p>
         ) : (
           <>
-            <p>Total de elevadores: {elevadores.length}</p>
+            <p>
+              Exibindo {elevadoresFiltrados.length} de {elevadores.length} elevadores
+            </p>
 
-            {elevadores.map(elevador => (
+            {elevadoresFiltrados.map(elevador => (
               <div className="card" key={elevador.id}>
                 <strong>{elevador.identification}</strong>
                 <p>Cliente: {nomeCliente(elevador.client_id)}</p>
                 <p>Tipo: {nomeTipo(elevador.elevator_type)}</p>
+                <p>Fabricante: {elevador.manufacturer || "Não informado"}</p>
+                <p>Modelo: {elevador.model || "Não informado"}</p>
                 <p>Estado: {nomeStatus(elevador.status)}</p>
 
                 <button
