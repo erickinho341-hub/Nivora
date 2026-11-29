@@ -27,6 +27,12 @@ const EMPRESA_ANTIGA = "empresa-demo";
 const BUCKET = "nivora-tecnicos";
 const MAX_FOTO_MB = 3;
 
+const FORMATOS_FOTO = [
+  "image/jpeg",
+  "image/png",
+  "image/webp"
+];
+
 const formularioInicial = {
   nome: "",
   codigo: "",
@@ -269,8 +275,13 @@ export default function Tecnicos() {
   function selecionarFoto(arquivo?: File) {
     if (!arquivo) return;
 
-    if (!arquivo.type.startsWith("image/")) {
-      setErro("Selecione um arquivo de imagem.");
+    if (!FORMATOS_FOTO.includes(arquivo.type)) {
+      setErro("Formato inválido. Utilize JPG, PNG ou WEBP.");
+      return;
+    }
+
+    if (arquivo.size === 0) {
+      setErro("O arquivo selecionado está vazio.");
       return;
     }
 
