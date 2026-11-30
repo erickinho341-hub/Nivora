@@ -7,7 +7,13 @@ import {
   AlertTriangle,
   Package,
   Camera,
-  Image
+  Image,
+  Pencil,
+  Trash2,
+  ChevronDown,
+  ChevronUp,
+  X,
+  Save
 } from "lucide-react";
 import { database } from "../lib/database";
 
@@ -40,6 +46,7 @@ type Ordem = {
   urgency: string;
   scheduled_at: string | null;
   created_at: string;
+  departure_at?: string | null;
 };
 
 type SolicitacaoPeca = {
@@ -96,9 +103,7 @@ function nomeStatus(status: string) {
 }
 
 function detalharErro(error: unknown): string {
-  if (error instanceof Error) {
-    return error.message;
-  }
+  if (error instanceof Error) return error.message;
 
   if (typeof error === "object" && error !== null) {
     const e = error as {
@@ -119,8 +124,21 @@ function detalharErro(error: unknown): string {
   return String(error);
 }
 
+function dataParaFormulario(data: string | null) {
+  if (!data) return "";
+
+  const dataLocal = new Date(data);
+  const deslocamento = dataLocal.getTimezoneOffset() * 60000;
+
+  return new Date(dataLocal.getTime() - deslocamento)
+    .toISOString()
+    .slice(0, 16);
+}
+
 export default function OrdensServico() {
   const [empresaId, setEmpresaId] = useState("");
+  const [ehAdministrador, setEhAdministrador] = useState(false);
+
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [elevadores, setElevadores] = useState<Elevador[]>([]);
   const [tecnicos, setTecnicos] = useState<Tecnico[]>([]);
@@ -129,10 +147,15 @@ export default function OrdensServico() {
 
   const [form, setForm] = useState(formularioInicial);
   const [fotoPeca, setFotoPeca] = useState<File | null>(null);
+
   const [mostrarFormulario, setMostrarFormulario] = useState(false);
+  const [ordemEmEdicao, setOrdemEmEdicao] = useState<string | null>(null);
+  const [ordemExpandida, setOrdemExpandida] = useState<string | null>(null);
 
   const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState(false);
+  const [excluindo, setExcluindo] = useState<string | null>(null);
+
   const [erro, setErro] = useState("");
   const [mensagem, setMensagem] = useState("");
 
@@ -163,7 +186,7 @@ export default function OrdensServico() {
 
       const { data: membro, error: erroMembro } = await db
         .from("company_members")
-        .select("company_id")
+        .select("company_id, role")
         .eq("user_id", user.id)
         .limit(1)
         .maybeSingle();
@@ -175,7 +198,9 @@ export default function OrdensServico() {
       }
 
       const idEmpresa = membro.company_id;
+
       setEmpresaId(idEmpresa);
+      setEhAdministrador(membro.role === "administrator");
 
       const [
         resultadoClientes,
@@ -303,6 +328,63 @@ export default function OrdensServico() {
     );
   }
 
+  function podeEditar(ordem: Ordem) {
+    return (
+      ehAdministrador &&
+      ordem.status !== "completed" &&
+      ordem.status !== "cancelled" &&
+      !ordem.departure_at
+    );
+  }
+
+  function podeExcluir(ordem: Ordem) {
+    return (
+      ehAdministrador &&
+      ordem.status === "pending" &&
+      !ordem.departure_at &&
+      obterPecaDaOrdem(ordem.id).length === 0
+    );
+  }
+
+  function abrirNovaOrdem() {
+    setOrdemEmEdicao(null);
+    setForm(formularioInicial);
+    setFotoPeca(null);
+    setErro("");
+    setMensagem("");
+    setMostrarFormulario(true);
+  }
+
+  function abrirEdicao(ordem: Ordem) {
+    if (!podeEditar(ordem)) return;
+
+    setErro("");
+    setMensagem("");
+    setFotoPeca(null);
+    setOrdemEmEdicao(ordem.id);
+
+    setForm({
+      ...formularioInicial,
+      tipo: ordem.type,
+      clienteId: ordem.client_id,
+      elevadorId: ordem.elevator_id,
+      tecnicoId: ordem.technician_id || "",
+      titulo: ordem.title,
+      descricao: ordem.description || "",
+      urgencia: ordem.urgency || "P2",
+      agendamento: dataParaFormulario(ordem.scheduled_at)
+    });
+
+    setMostrarFormulario(true);
+  }
+
+  function fecharFormulario() {
+    setMostrarFormulario(false);
+    setOrdemEmEdicao(null);
+    setFotoPeca(null);
+    setForm(formularioInicial);
+  }
+
   async function criarOrdem(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
@@ -358,6 +440,7 @@ export default function OrdensServico() {
     setMensagem("");
 
     let ordemCriada = false;
+    let avisoFoto = "";
 
     try {
       const dados = {
@@ -400,7 +483,6 @@ export default function OrdensServico() {
         } = await db.auth.getUser();
 
         if (erroUsuario) throw erroUsuario;
-
         if (!user) {
           throw new Error("Não foi possível identificar o usuário solicitante.");
         }
@@ -414,7 +496,8 @@ export default function OrdensServico() {
             quantity: quantidade,
             defect_description: form.defeito.trim(),
             replacement_reason: form.motivoSubstituicao.trim(),
-            requested_by: user.id
+            requested_by: user.id,
+            photo_path: ""
           })
           .select("id")
           .single();
@@ -442,10 +525,9 @@ export default function OrdensServico() {
             });
 
           if (erroUpload) {
-            setMensagem(
-              "Solicitação registrada, mas a foto não foi enviada: " +
-              detalharErro(erroUpload)
-            );
+            avisoFoto =
+              " A solicitação foi registrada, mas a foto não foi enviada: " +
+              detalharErro(erroUpload);
           } else {
             const { error: erroAtualizacaoFoto } = await db
               .from("maintenance_order_parts")
@@ -454,25 +536,21 @@ export default function OrdensServico() {
               .eq("company_id", empresaId);
 
             if (erroAtualizacaoFoto) {
-              setMensagem(
-                "Solicitação registrada, mas não foi possível vincular a foto: " +
-                detalharErro(erroAtualizacaoFoto)
-              );
+              avisoFoto =
+                " A solicitação foi registrada, mas não foi possível vincular a foto: " +
+                detalharErro(erroAtualizacaoFoto);
             }
           }
         }
       }
 
-      setMensagem(atual => atual ||
+      setMensagem(
         (form.tipo === "part_replacement"
           ? "Solicitação de troca de peça registrada com sucesso."
-          : "Ordem de serviço criada com sucesso.")
+          : "Ordem de serviço criada com sucesso.") + avisoFoto
       );
 
-      setForm(formularioInicial);
-      setFotoPeca(null);
-      setMostrarFormulario(false);
-
+      fecharFormulario();
       await carregarDados();
     } catch (error) {
       const detalhe = detalharErro(error);
@@ -483,11 +561,110 @@ export default function OrdensServico() {
           : `Não foi possível criar a ordem: ${detalhe}`
       );
 
-      if (ordemCriada) {
-        await carregarDados();
-      }
+      if (ordemCriada) await carregarDados();
     } finally {
       setSalvando(false);
+    }
+  }
+
+  async function salvarEdicao(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const db = database;
+
+    if (!db || !empresaId || !ordemEmEdicao) return;
+
+    if (!ehAdministrador) {
+      setErro("Somente o administrador pode editar ordens de serviço.");
+      return;
+    }
+
+    if (!form.clienteId || !form.elevadorId || !form.titulo.trim()) {
+      setErro("Preencha o cliente, o elevador e o título.");
+      return;
+    }
+
+    setSalvando(true);
+    setErro("");
+    setMensagem("");
+
+    try {
+      const ordemOriginal = ordens.find(
+        item => item.id === ordemEmEdicao
+      );
+
+      if (!ordemOriginal || !podeEditar(ordemOriginal)) {
+        throw new Error("Esta ordem não pode mais ser editada.");
+      }
+
+      const { error: erroAtualizacao } = await db
+        .from("maintenance_orders")
+        .update({
+          client_id: form.clienteId,
+          elevator_id: form.elevadorId,
+          technician_id: form.tecnicoId || null,
+          title: form.titulo.trim(),
+          description: form.descricao.trim() || null,
+          urgency: ordemOriginal.type === "passenger_trapped"
+            ? "P1"
+            : form.urgencia,
+          scheduled_at: form.agendamento
+            ? new Date(form.agendamento).toISOString()
+            : null
+        })
+        .eq("id", ordemEmEdicao)
+        .eq("company_id", empresaId);
+
+      if (erroAtualizacao) throw erroAtualizacao;
+
+      setMensagem("Ordem de serviço atualizada com sucesso.");
+      fecharFormulario();
+      await carregarDados();
+    } catch (error) {
+      setErro(`Não foi possível editar a ordem: ${detalharErro(error)}`);
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  async function excluirOrdem(ordem: Ordem) {
+    const db = database;
+
+    if (!db || !empresaId) return;
+
+    if (!podeExcluir(ordem)) {
+      setErro(
+        "Esta ordem não pode ser excluída. Somente ordens pendentes, sem execução e sem solicitações de peças podem ser excluídas."
+      );
+      return;
+    }
+
+    const confirmar = window.confirm(
+      `Deseja realmente excluir a ordem "${ordem.title}"? Esta ação não poderá ser desfeita.`
+    );
+
+    if (!confirmar) return;
+
+    setExcluindo(ordem.id);
+    setErro("");
+    setMensagem("");
+
+    try {
+      const { error: erroExclusao } = await db
+        .from("maintenance_orders")
+        .delete()
+        .eq("id", ordem.id)
+        .eq("company_id", empresaId)
+        .eq("status", "pending");
+
+      if (erroExclusao) throw erroExclusao;
+
+      setMensagem("Ordem de serviço excluída.");
+      await carregarDados();
+    } catch (error) {
+      setErro(`Não foi possível excluir a ordem: ${detalharErro(error)}`);
+    } finally {
+      setExcluindo(null);
     }
   }
 
@@ -521,43 +698,64 @@ export default function OrdensServico() {
         </div>
       )}
 
-      <div className="card">
-        <strong>Total de ordens: {ordens.length}</strong>
-        <p>
-          Pendentes:{" "}
-          {ordens.filter(item => item.status === "pending").length}
-        </p>
-        <p>
-          Em andamento:{" "}
-          {ordens.filter(item => item.status === "in_progress").length}
-        </p>
-        <p>
-          Solicitações de troca de peças: {solicitacoes.length}
-        </p>
+      <div
+        className="card"
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))",
+          gap: 12,
+          padding: 14
+        }}
+      >
+        <div>
+          <strong>{ordens.length}</strong>
+          <div style={{ fontSize: 12, opacity: 0.75 }}>Total de ordens</div>
+        </div>
+        <div>
+          <strong>{ordens.filter(item => item.status === "pending").length}</strong>
+          <div style={{ fontSize: 12, opacity: 0.75 }}>Pendentes</div>
+        </div>
+        <div>
+          <strong>{ordens.filter(item => item.status === "in_progress").length}</strong>
+          <div style={{ fontSize: 12, opacity: 0.75 }}>Em andamento</div>
+        </div>
+        <div>
+          <strong>{solicitacoes.length}</strong>
+          <div style={{ fontSize: 12, opacity: 0.75 }}>Solicitações de peças</div>
+        </div>
       </div>
 
       <button
         type="button"
         className="primary"
-        onClick={() => setMostrarFormulario(valor => !valor)}
+        onClick={() => mostrarFormulario ? fecharFormulario() : abrirNovaOrdem()}
       >
-        <Plus size={18} />
+        {mostrarFormulario ? <X size={18} /> : <Plus size={18} />}
         {mostrarFormulario ? "Fechar formulário" : "Nova ordem de serviço"}
       </button>
 
       {mostrarFormulario && (
-        <form className="card" onSubmit={criarOrdem}>
-          <h3>Nova ordem de serviço</h3>
+        <form
+          className="card"
+          onSubmit={ordemEmEdicao ? salvarEdicao : criarOrdem}
+        >
+          <h3>
+            {ordemEmEdicao ? "Editar ordem de serviço" : "Nova ordem de serviço"}
+          </h3>
 
-          <label>Tipo de atendimento</label>
-          <select
-            value={form.tipo}
-            onChange={event => atualizarCampo("tipo", event.target.value)}
-          >
-            <option value="corrective">Manutenção corretiva</option>
-            <option value="passenger_trapped">Passageiro preso</option>
-            <option value="part_replacement">Troca de peça</option>
-          </select>
+          {!ordemEmEdicao && (
+            <>
+              <label>Tipo de atendimento</label>
+              <select
+                value={form.tipo}
+                onChange={event => atualizarCampo("tipo", event.target.value)}
+              >
+                <option value="corrective">Manutenção corretiva</option>
+                <option value="passenger_trapped">Passageiro preso</option>
+                <option value="part_replacement">Troca de peça</option>
+              </select>
+            </>
+          )}
 
           {form.tipo === "passenger_trapped" && (
             <div className="card" style={{ color: "#dc2626" }}>
@@ -604,7 +802,6 @@ export default function OrdensServico() {
           <select
             value={form.tecnicoId}
             onChange={event => atualizarCampo("tecnicoId", event.target.value)}
-            required={form.tipo === "passenger_trapped"}
           >
             <option value="">Aguardando designação</option>
             {tecnicos.map(tecnico => (
@@ -628,18 +825,7 @@ export default function OrdensServico() {
             </>
           )}
 
-          {form.tipo === "corrective" && (
-            <>
-              <label>Agendamento (opcional)</label>
-              <input
-                type="datetime-local"
-                value={form.agendamento}
-                onChange={event => atualizarCampo("agendamento", event.target.value)}
-              />
-            </>
-          )}
-
-          {form.tipo === "part_replacement" && (
+          {!ordemEmEdicao && form.tipo === "part_replacement" && (
             <div className="card">
               <h3>
                 <Package size={19} style={{ verticalAlign: "middle" }} />
@@ -707,15 +893,18 @@ export default function OrdensServico() {
             </div>
           )}
 
+          <label>Agendamento (opcional)</label>
+          <input
+            type="datetime-local"
+            value={form.agendamento}
+            onChange={event => atualizarCampo("agendamento", event.target.value)}
+          />
+
           <label>Título da ordem</label>
           <input
             value={form.titulo}
             onChange={event => atualizarCampo("titulo", event.target.value)}
-            placeholder={
-              form.tipo === "part_replacement"
-                ? "Ex.: Solicitação de substituição de peça"
-                : "Ex.: Elevador apresenta falha de funcionamento"
-            }
+            placeholder="Ex.: Elevador apresenta falha de funcionamento"
             required
           />
 
@@ -723,21 +912,29 @@ export default function OrdensServico() {
           <textarea
             value={form.descricao}
             onChange={event => atualizarCampo("descricao", event.target.value)}
-            rows={4}
+            rows={3}
             placeholder="Informações adicionais sobre a ordem de serviço."
           />
 
-          <button
-            type="submit"
-            className="primary"
-            disabled={salvando}
-          >
-            {salvando
-              ? "Registrando solicitação..."
-              : form.tipo === "part_replacement"
-                ? "Registrar solicitação de peça"
-                : "Criar ordem de serviço"}
-          </button>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button
+              type="submit"
+              className="primary"
+              disabled={salvando}
+            >
+              {salvando
+                ? "Salvando..."
+                : ordemEmEdicao
+                  ? <><Save size={17} /> Salvar alterações</>
+                  : form.tipo === "part_replacement"
+                    ? "Registrar solicitação de peça"
+                    : "Criar ordem de serviço"}
+            </button>
+
+            <button type="button" onClick={fecharFormulario}>
+              Cancelar
+            </button>
+          </div>
         </form>
       )}
 
@@ -750,74 +947,196 @@ export default function OrdensServico() {
         </div>
       )}
 
-      {ordens.map(ordem => {
-        const pecasDaOrdem = obterPecaDaOrdem(ordem.id);
+      <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
+        {ordens.map(ordem => {
+          const pecasDaOrdem = obterPecaDaOrdem(ordem.id);
+          const expandida = ordemExpandida === ordem.id;
 
-        return (
-          <div className="card" key={ordem.id}>
-            <strong>{ordem.title}</strong>
+          return (
+            <div
+              className="card"
+              key={ordem.id}
+              style={{ padding: "10px 12px", margin: 0 }}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 10,
+                  flexWrap: "wrap"
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => setOrdemExpandida(expandida ? null : ordem.id)}
+                  style={{
+                    flex: 1,
+                    minWidth: 180,
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 9,
+                    textAlign: "left",
+                    border: 0,
+                    background: "transparent",
+                    color: "inherit",
+                    padding: 0,
+                    cursor: "pointer"
+                  }}
+                >
+                  <ClipboardList size={19} />
+                  <span style={{ minWidth: 0 }}>
+                    <strong style={{ display: "block" }}>{ordem.title}</strong>
+                    <span style={{ fontSize: 12, opacity: 0.7 }}>
+                      {nomeTipo(ordem.type)} · {obterNomeElevador(ordem.elevator_id)}
+                    </span>
+                  </span>
+                </button>
 
-            <p>Tipo: {nomeTipo(ordem.type)}</p>
-            <p>Cliente: {obterNomeCliente(ordem.client_id)}</p>
-            <p>Elevador: {obterNomeElevador(ordem.elevator_id)}</p>
-            <p>Técnico: {obterNomeTecnico(ordem.technician_id)}</p>
-            <p>Prioridade: {ordem.urgency}</p>
-            <p>Status: {nomeStatus(ordem.status)}</p>
-            <p>Abertura: {formatarData(ordem.created_at)}</p>
-            <p>Agendamento: {formatarData(ordem.scheduled_at)}</p>
+                <span
+                  style={{
+                    fontSize: 11,
+                    padding: "4px 8px",
+                    borderRadius: 20,
+                    background: "rgba(100,116,139,0.15)",
+                    whiteSpace: "nowrap"
+                  }}
+                >
+                  {nomeStatus(ordem.status)}
+                </span>
 
-            {ordem.description && <p>{ordem.description}</p>}
+                <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                  {ehAdministrador && podeEditar(ordem) && (
+                    <button
+                      type="button"
+                      title="Editar ordem"
+                      onClick={() => abrirEdicao(ordem)}
+                      style={{ padding: 7 }}
+                    >
+                      <Pencil size={16} />
+                    </button>
+                  )}
 
-            {pecasDaOrdem.length > 0 && (
-              <div className="card">
-                <h4>
-                  <Package size={17} style={{ verticalAlign: "middle" }} />
-                  Solicitação de troca de peça
-                </h4>
+                  {ehAdministrador && podeExcluir(ordem) && (
+                    <button
+                      type="button"
+                      title="Excluir ordem"
+                      disabled={excluindo === ordem.id}
+                      onClick={() => void excluirOrdem(ordem)}
+                      style={{ padding: 7, color: "#dc2626" }}
+                    >
+                      {excluindo === ordem.id
+                        ? <RefreshCw size={16} />
+                        : <Trash2 size={16} />}
+                    </button>
+                  )}
 
-                {pecasDaOrdem.map(peca => (
-                  <div key={peca.id}>
-                    <p><strong>Peça:</strong> {peca.part_name}</p>
-                    <p><strong>Quantidade:</strong> {peca.quantity}</p>
-                    <p>
-                      <strong>Defeito:</strong>{" "}
-                      {peca.defect_description || "Não informado"}
-                    </p>
-                    <p>
-                      <strong>Motivo:</strong>{" "}
-                      {peca.replacement_reason || "Não informado"}
-                    </p>
-                    <p>
-                      <strong>Status da solicitação:</strong>{" "}
-                      {nomeStatus(peca.status || "")}
-                    </p>
-
-                    {peca.photo_url && (
-                      <div style={{ marginTop: 10 }}>
-                        <p><strong>Foto anexada:</strong></p>
-                        <img
-                          src={peca.photo_url}
-                          alt={`Foto da peça ${peca.part_name}`}
-                          style={{
-                            maxWidth: "220px",
-                            width: "100%",
-                            borderRadius: "10px",
-                            border: "1px solid #64748b"
-                          }}
-                        />
-                      </div>
-                    )}
-                  </div>
-                ))}
+                  <button
+                    type="button"
+                    title={expandida ? "Recolher detalhes" : "Ver detalhes"}
+                    onClick={() => setOrdemExpandida(expandida ? null : ordem.id)}
+                    style={{ padding: 7 }}
+                  >
+                    {expandida
+                      ? <ChevronUp size={17} />
+                      : <ChevronDown size={17} />}
+                  </button>
+                </div>
               </div>
-            )}
-          </div>
-        );
-      })}
+
+              {expandida && (
+                <div
+                  style={{
+                    borderTop: "1px solid rgba(148,163,184,0.25)",
+                    marginTop: 10,
+                    paddingTop: 10,
+                    fontSize: 13
+                  }}
+                >
+                  <p><strong>Tipo:</strong> {nomeTipo(ordem.type)}</p>
+                  <p><strong>Cliente:</strong> {obterNomeCliente(ordem.client_id)}</p>
+                  <p><strong>Elevador:</strong> {obterNomeElevador(ordem.elevator_id)}</p>
+                  <p><strong>Técnico:</strong> {obterNomeTecnico(ordem.technician_id)}</p>
+                  <p><strong>Prioridade:</strong> {ordem.urgency}</p>
+                  <p><strong>Status:</strong> {nomeStatus(ordem.status)}</p>
+                  <p><strong>Abertura:</strong> {formatarData(ordem.created_at)}</p>
+                  <p><strong>Agendamento:</strong> {formatarData(ordem.scheduled_at)}</p>
+
+                  {ordem.description && (
+                    <p><strong>Descrição:</strong> {ordem.description}</p>
+                  )}
+
+                  {pecasDaOrdem.length > 0 && (
+                    <div
+                      style={{
+                        borderTop: "1px solid rgba(148,163,184,0.2)",
+                        marginTop: 8,
+                        paddingTop: 8
+                      }}
+                    >
+                      <strong>
+                        <Package size={16} style={{ verticalAlign: "middle" }} />
+                        {" "}Solicitação de troca de peça
+                      </strong>
+
+                      {pecasDaOrdem.map(peca => (
+                        <div key={peca.id} style={{ marginTop: 8 }}>
+                          <p><strong>Peça:</strong> {peca.part_name}</p>
+                          <p><strong>Quantidade:</strong> {peca.quantity}</p>
+                          <p>
+                            <strong>Defeito:</strong>{" "}
+                            {peca.defect_description || "Não informado"}
+                          </p>
+                          <p>
+                            <strong>Motivo:</strong>{" "}
+                            {peca.replacement_reason || "Não informado"}
+                          </p>
+                          <p>
+                            <strong>Status da solicitação:</strong>{" "}
+                            {nomeStatus(peca.status || "")}
+                          </p>
+
+                          {peca.photo_url && (
+                            <div style={{ marginTop: 8 }}>
+                              <p><strong>Foto anexada:</strong></p>
+                              <img
+                                src={peca.photo_url}
+                                alt={`Foto da peça ${peca.part_name}`}
+                                style={{
+                                  maxWidth: 180,
+                                  width: "100%",
+                                  borderRadius: 8,
+                                  border: "1px solid #64748b"
+                                }}
+                              />
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {ehAdministrador && (
+                    <div style={{ marginTop: 10, fontSize: 12, opacity: 0.7 }}>
+                      {podeEditar(ordem)
+                        ? "O administrador pode editar esta ordem."
+                        : "Esta ordem está protegida contra edição."}
+                      {podeExcluir(ordem)
+                        ? " Ela também pode ser excluída."
+                        : " A exclusão não está disponível para esta ordem."}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
 
       <button
         type="button"
         onClick={() => void carregarDados()}
+        style={{ marginTop: 12 }}
       >
         <RefreshCw size={16} />
         Atualizar ordens
