@@ -1,5 +1,5 @@
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   ClipboardList,
   RefreshCw,
@@ -13,26 +13,15 @@ import {
   ChevronDown,
   ChevronUp,
   X,
-  Save
+  Save,
+  Search,
+  Filter
 } from "lucide-react";
 import { database } from "../lib/database";
 
-type Cliente = {
-  id: string;
-  name: string;
-};
-
-type Elevador = {
-  id: string;
-  identification: string;
-  client_id: string;
-};
-
-type Tecnico = {
-  id: string;
-  name: string;
-  status: string;
-};
+type Cliente = { id: string; name: string };
+type Elevador = { id: string; identification: string; client_id: string };
+type Tecnico = { id: string; name: string; status: string };
 
 type Ordem = {
   id: string;
@@ -98,7 +87,6 @@ function nomeStatus(status: string) {
     approved: "Aprovada",
     rejected: "Rejeitada"
   };
-
   return nomes[status] || status || "Não informado";
 }
 
@@ -137,7 +125,7 @@ function dataParaFormulario(data: string | null) {
 
 export default function OrdensServico() {
   const [empresaId, setEmpresaId] = useState("");
-  const [ehAdministrador, setEhAdministrador] = useState(false);
+  const [podeGerenciar, setPodeGerenciar] = useState(false);
 
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [elevadores, setElevadores] = useState<Elevador[]>([]);
@@ -151,6 +139,10 @@ export default function OrdensServico() {
   const [mostrarFormulario, setMostrarFormulario] = useState(false);
   const [ordemEmEdicao, setOrdemEmEdicao] = useState<string | null>(null);
   const [ordemExpandida, setOrdemExpandida] = useState<string | null>(null);
+
+  const [pesquisa, setPesquisa] = useState("");
+  const [filtroStatus, setFiltroStatus] = useState("todos");
+  const [filtroTipo, setFiltroTipo] = useState("todos");
 
   const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState(false);
@@ -192,15 +184,17 @@ export default function OrdensServico() {
         .maybeSingle();
 
       if (erroMembro) throw erroMembro;
-
       if (!membro?.company_id) {
         throw new Error("Nenhuma empresa vinculada ao usuário.");
       }
 
       const idEmpresa = membro.company_id;
-
       setEmpresaId(idEmpresa);
-      setEhAdministrador(membro.role === "administrator");
+
+      setPodeGerenciar(
+        membro.role === "administrator" ||
+        membro.role === "supervisor"
+      );
 
       const [
         resultadoClientes,
@@ -208,27 +202,23 @@ export default function OrdensServico() {
         resultadoTecnicos,
         resultadoOrdens
       ] = await Promise.all([
-        db
-          .from("clients")
+        db.from("clients")
           .select("id, name")
           .eq("company_id", idEmpresa)
           .order("name"),
 
-        db
-          .from("elevators")
+        db.from("elevators")
           .select("id, identification, client_id")
           .eq("company_id", idEmpresa)
           .order("identification"),
 
-        db
-          .from("technicians")
+        db.from("technicians")
           .select("id, name, status")
           .eq("company_id", idEmpresa)
           .eq("status", "active")
           .order("name"),
 
-        db
-          .from("maintenance_orders")
+        db.from("maintenance_orders")
           .select("*")
           .eq("company_id", idEmpresa)
           .order("created_at", { ascending: false })
@@ -264,7 +254,7 @@ export default function OrdensServico() {
       if (erroPecas) throw erroPecas;
 
       const listaPecas = await Promise.all(
-        (pecas || []).map(async (peca) => {
+        (pecas || []).map(async peca => {
           let photoUrl: string | null = null;
 
           if (peca.photo_path) {
@@ -275,10 +265,7 @@ export default function OrdensServico() {
             photoUrl = fotoAssinada?.signedUrl || null;
           }
 
-          return {
-            ...peca,
-            photo_url: photoUrl
-          };
+          return { ...peca, photo_url: photoUrl };
         })
       );
 
@@ -330,7 +317,7 @@ export default function OrdensServico() {
 
   function podeEditar(ordem: Ordem) {
     return (
-      ehAdministrador &&
+      podeGerenciar &&
       ordem.status !== "completed" &&
       ordem.status !== "cancelled" &&
       !ordem.departure_at
@@ -339,12 +326,44 @@ export default function OrdensServico() {
 
   function podeExcluir(ordem: Ordem) {
     return (
-      ehAdministrador &&
+      podeGerenciar &&
       ordem.status === "pending" &&
       !ordem.departure_at &&
       obterPecaDaOrdem(ordem.id).length === 0
     );
   }
+
+  const ordensFiltradas = useMemo(() => {
+    const termo = pesquisa.trim().toLocaleLowerCase("pt-BR");
+
+    return ordens.filter(ordem => {
+      const texto = [
+        ordem.title,
+        ordem.description || "",
+        obterNomeCliente(ordem.client_id),
+        obterNomeElevador(ordem.elevator_id),
+        obterNomeTecnico(ordem.technician_id),
+        nomeTipo(ordem.type),
+        nomeStatus(ordem.status)
+      ].join(" ").toLocaleLowerCase("pt-BR");
+
+      const correspondePesquisa = !termo || texto.includes(termo);
+      const correspondeStatus =
+        filtroStatus === "todos" || ordem.status === filtroStatus;
+      const correspondeTipo =
+        filtroTipo === "todos" || ordem.type === filtroTipo;
+
+      return correspondePesquisa && correspondeStatus && correspondeTipo;
+    });
+  }, [
+    ordens,
+    pesquisa,
+    filtroStatus,
+    filtroTipo,
+    clientes,
+    elevadores,
+    tecnicos
+  ]);
 
   function abrirNovaOrdem() {
     setOrdemEmEdicao(null);
@@ -411,9 +430,7 @@ export default function OrdensServico() {
         !form.defeito.trim() ||
         !form.motivoSubstituicao.trim()
       ) {
-        setErro(
-          "Informe o nome da peça, o defeito e o motivo da substituição."
-        );
+        setErro("Informe o nome da peça, o defeito e o motivo da substituição.");
         return;
       }
 
@@ -452,9 +469,7 @@ export default function OrdensServico() {
         status: "pending",
         title: form.titulo.trim(),
         description: form.descricao.trim() || null,
-        urgency: form.tipo === "passenger_trapped"
-          ? "P1"
-          : form.urgencia,
+        urgency: form.tipo === "passenger_trapped" ? "P1" : form.urgencia,
         scheduled_at: form.agendamento
           ? new Date(form.agendamento).toISOString()
           : null
@@ -467,25 +482,18 @@ export default function OrdensServico() {
         .single();
 
       if (erroOrdem) throw erroOrdem;
-
-      if (!novaOrdem) {
-        throw new Error("Não foi possível obter o identificador da ordem.");
-      }
+      if (!novaOrdem) throw new Error("Não foi possível obter o identificador da ordem.");
 
       ordemCriada = true;
 
       if (form.tipo === "part_replacement") {
-        const quantidade = Number(form.quantidade);
-
         const {
           data: { user },
           error: erroUsuario
         } = await db.auth.getUser();
 
         if (erroUsuario) throw erroUsuario;
-        if (!user) {
-          throw new Error("Não foi possível identificar o usuário solicitante.");
-        }
+        if (!user) throw new Error("Não foi possível identificar o usuário solicitante.");
 
         const { data: novaSolicitacao, error: erroSolicitacao } = await db
           .from("maintenance_order_parts")
@@ -493,7 +501,7 @@ export default function OrdensServico() {
             company_id: empresaId,
             maintenance_order_id: novaOrdem.id,
             part_name: form.nomePeca.trim(),
-            quantity: quantidade,
+            quantity: Number(form.quantidade),
             defect_description: form.defeito.trim(),
             replacement_reason: form.motivoSubstituicao.trim(),
             requested_by: user.id,
@@ -503,17 +511,10 @@ export default function OrdensServico() {
           .single();
 
         if (erroSolicitacao) throw erroSolicitacao;
-
-        if (!novaSolicitacao) {
-          throw new Error("A solicitação da peça não retornou um identificador.");
-        }
+        if (!novaSolicitacao) throw new Error("A solicitação da peça não retornou um identificador.");
 
         if (fotoPeca) {
-          const nomeSeguro = fotoPeca.name.replace(
-            /[^a-zA-Z0-9._-]/g,
-            "_"
-          );
-
+          const nomeSeguro = fotoPeca.name.replace(/[^a-zA-Z0-9._-]/g, "_");
           const caminhoFoto =
             `${empresaId}/${novaOrdem.id}/${Date.now()}-${nomeSeguro}`;
 
@@ -525,8 +526,7 @@ export default function OrdensServico() {
             });
 
           if (erroUpload) {
-            avisoFoto =
-              " A solicitação foi registrada, mas a foto não foi enviada: " +
+            avisoFoto = " A solicitação foi registrada, mas a foto não foi enviada: " +
               detalharErro(erroUpload);
           } else {
             const { error: erroAtualizacaoFoto } = await db
@@ -536,8 +536,7 @@ export default function OrdensServico() {
               .eq("company_id", empresaId);
 
             if (erroAtualizacaoFoto) {
-              avisoFoto =
-                " A solicitação foi registrada, mas não foi possível vincular a foto: " +
+              avisoFoto = " A solicitação foi registrada, mas não foi possível vincular a foto: " +
                 detalharErro(erroAtualizacaoFoto);
             }
           }
@@ -574,8 +573,8 @@ export default function OrdensServico() {
 
     if (!db || !empresaId || !ordemEmEdicao) return;
 
-    if (!ehAdministrador) {
-      setErro("Somente o administrador pode editar ordens de serviço.");
+    if (!podeGerenciar) {
+      setErro("Somente administrador ou supervisor pode editar ordens.");
       return;
     }
 
@@ -589,9 +588,7 @@ export default function OrdensServico() {
     setMensagem("");
 
     try {
-      const ordemOriginal = ordens.find(
-        item => item.id === ordemEmEdicao
-      );
+      const ordemOriginal = ordens.find(item => item.id === ordemEmEdicao);
 
       if (!ordemOriginal || !podeEditar(ordemOriginal)) {
         throw new Error("Esta ordem não pode mais ser editada.");
@@ -680,10 +677,7 @@ export default function OrdensServico() {
   return (
     <div className="module-page">
       <h2>Ordens de serviço</h2>
-
-      <p>
-        Abertura e acompanhamento de atendimentos, corretivas e solicitações de peças.
-      </p>
+      <p>Abertura e acompanhamento de atendimentos, corretivas e solicitações de peças.</p>
 
       {erro && (
         <div className="card" style={{ color: "#dc2626" }}>
@@ -702,7 +696,7 @@ export default function OrdensServico() {
         className="card"
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))",
+          gridTemplateColumns: "repeat(auto-fit, minmax(115px, 1fr))",
           gap: 12,
           padding: 14
         }}
@@ -739,9 +733,7 @@ export default function OrdensServico() {
           className="card"
           onSubmit={ordemEmEdicao ? salvarEdicao : criarOrdem}
         >
-          <h3>
-            {ordemEmEdicao ? "Editar ordem de serviço" : "Nova ordem de serviço"}
-          </h3>
+          <h3>{ordemEmEdicao ? "Editar ordem de serviço" : "Nova ordem de serviço"}</h3>
 
           {!ordemEmEdicao && (
             <>
@@ -762,9 +754,9 @@ export default function OrdensServico() {
               <AlertTriangle size={20} />
               <strong>Atendimento de emergência — P1</strong>
               <p>
-                Acione imediatamente a equipe responsável e os serviços
-                de emergência quando necessário. O registro no NIVORA
-                não substitui o atendimento de emergência.
+                Acione imediatamente a equipe responsável e os serviços de emergência
+                quando necessário. O registro no NIVORA não substitui o atendimento
+                de emergência.
               </p>
             </div>
           )}
@@ -777,9 +769,7 @@ export default function OrdensServico() {
           >
             <option value="">Selecione o cliente</option>
             {clientes.map(cliente => (
-              <option key={cliente.id} value={cliente.id}>
-                {cliente.name}
-              </option>
+              <option key={cliente.id} value={cliente.id}>{cliente.name}</option>
             ))}
           </select>
 
@@ -805,9 +795,7 @@ export default function OrdensServico() {
           >
             <option value="">Aguardando designação</option>
             {tecnicos.map(tecnico => (
-              <option key={tecnico.id} value={tecnico.id}>
-                {tecnico.name}
-              </option>
+              <option key={tecnico.id} value={tecnico.id}>{tecnico.name}</option>
             ))}
           </select>
 
@@ -827,10 +815,7 @@ export default function OrdensServico() {
 
           {!ordemEmEdicao && form.tipo === "part_replacement" && (
             <div className="card">
-              <h3>
-                <Package size={19} style={{ verticalAlign: "middle" }} />
-                Dados da peça solicitada
-              </h3>
+              <h3><Package size={19} /> Dados da peça solicitada</h3>
 
               <label>Nome da peça</label>
               <input
@@ -855,7 +840,6 @@ export default function OrdensServico() {
                 value={form.defeito}
                 onChange={event => atualizarCampo("defeito", event.target.value)}
                 rows={3}
-                placeholder="Descreva o defeito identificado na peça."
                 required
               />
 
@@ -864,15 +848,12 @@ export default function OrdensServico() {
                 value={form.motivoSubstituicao}
                 onChange={event => atualizarCampo("motivoSubstituicao", event.target.value)}
                 rows={3}
-                placeholder="Explique por que a substituição está sendo solicitada."
                 required
               />
 
               <label>
-                <Camera size={16} style={{ verticalAlign: "middle" }} />
-                Foto da peça (opcional)
+                <Camera size={16} /> Foto da peça (opcional)
               </label>
-
               <input
                 type="file"
                 accept="image/*"
@@ -880,15 +861,12 @@ export default function OrdensServico() {
               />
 
               {fotoPeca && (
-                <p>
-                  <Image size={15} style={{ verticalAlign: "middle" }} />
-                  Arquivo selecionado: {fotoPeca.name}
-                </p>
+                <p><Image size={15} /> Arquivo selecionado: {fotoPeca.name}</p>
               )}
 
               <p style={{ fontSize: 12 }}>
-                A foto deve ter até 5 MB. O arquivo será armazenado no
-                espaço privado de documentos do NIVORA.
+                A foto deve ter até 5 MB. O arquivo será armazenado no espaço privado
+                de documentos do NIVORA.
               </p>
             </div>
           )}
@@ -917,11 +895,7 @@ export default function OrdensServico() {
           />
 
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <button
-              type="submit"
-              className="primary"
-              disabled={salvando}
-            >
+            <button type="submit" className="primary" disabled={salvando}>
               {salvando
                 ? "Salvando..."
                 : ordemEmEdicao
@@ -931,24 +905,81 @@ export default function OrdensServico() {
                     : "Criar ordem de serviço"}
             </button>
 
-            <button type="button" onClick={fecharFormulario}>
-              Cancelar
-            </button>
+            <button type="button" onClick={fecharFormulario}>Cancelar</button>
           </div>
         </form>
       )}
 
       <h3>Histórico de ordens</h3>
 
-      {ordens.length === 0 && (
+      <div className="card" style={{ padding: 12, marginBottom: 10 }}>
+        <label style={{ display: "flex", alignItems: "center", gap: 7 }}>
+          <Search size={17} />
+          Pesquisar ordens
+        </label>
+        <input
+          value={pesquisa}
+          onChange={event => setPesquisa(event.target.value)}
+          placeholder="Título, cliente, elevador ou técnico..."
+          style={{ width: "100%" }}
+        />
+
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))",
+            gap: 8,
+            marginTop: 9
+          }}
+        >
+          <label>
+            <Filter size={14} /> Status
+            <select
+              value={filtroStatus}
+              onChange={event => setFiltroStatus(event.target.value)}
+            >
+              <option value="todos">Todos</option>
+              <option value="pending">Pendente</option>
+              <option value="assigned">Atribuída</option>
+              <option value="in_progress">Em andamento</option>
+              <option value="completed">Concluída</option>
+              <option value="cancelled">Cancelada</option>
+            </select>
+          </label>
+
+          <label>
+            Tipo
+            <select
+              value={filtroTipo}
+              onChange={event => setFiltroTipo(event.target.value)}
+            >
+              <option value="todos">Todos</option>
+              <option value="corrective">Corretiva</option>
+              <option value="passenger_trapped">Passageiro preso</option>
+              <option value="part_replacement">Troca de peça</option>
+              <option value="preventive">Preventiva</option>
+            </select>
+          </label>
+        </div>
+
+        <p style={{ fontSize: 12, opacity: 0.7, marginBottom: 0 }}>
+          Exibindo {ordensFiltradas.length} de {ordens.length} ordens.
+        </p>
+      </div>
+
+      {ordensFiltradas.length === 0 && (
         <div className="card">
-          <ClipboardList size={28} />
-          <p>Nenhuma ordem de serviço cadastrada.</p>
+          <ClipboardList size={25} />
+          <p>
+            {ordens.length === 0
+              ? "Nenhuma ordem de serviço cadastrada."
+              : "Nenhuma ordem encontrada com esses filtros."}
+          </p>
         </div>
       )}
 
       <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
-        {ordens.map(ordem => {
+        {ordensFiltradas.map(ordem => {
           const pecasDaOrdem = obterPecaDaOrdem(ordem.id);
           const expandida = ordemExpandida === ordem.id;
 
@@ -963,7 +994,7 @@ export default function OrdensServico() {
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "space-between",
-                  gap: 10,
+                  gap: 8,
                   flexWrap: "wrap"
                 }}
               >
@@ -972,10 +1003,10 @@ export default function OrdensServico() {
                   onClick={() => setOrdemExpandida(expandida ? null : ordem.id)}
                   style={{
                     flex: 1,
-                    minWidth: 180,
+                    minWidth: 160,
                     display: "flex",
                     alignItems: "center",
-                    gap: 9,
+                    gap: 8,
                     textAlign: "left",
                     border: 0,
                     background: "transparent",
@@ -984,7 +1015,7 @@ export default function OrdensServico() {
                     cursor: "pointer"
                   }}
                 >
-                  <ClipboardList size={19} />
+                  <ClipboardList size={18} />
                   <span style={{ minWidth: 0 }}>
                     <strong style={{ display: "block" }}>{ordem.title}</strong>
                     <span style={{ fontSize: 12, opacity: 0.7 }}>
@@ -1005,8 +1036,8 @@ export default function OrdensServico() {
                   {nomeStatus(ordem.status)}
                 </span>
 
-                <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
-                  {ehAdministrador && podeEditar(ordem) && (
+                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                  {podeGerenciar && podeEditar(ordem) && (
                     <button
                       type="button"
                       title="Editar ordem"
@@ -1017,7 +1048,7 @@ export default function OrdensServico() {
                     </button>
                   )}
 
-                  {ehAdministrador && podeExcluir(ordem) && (
+                  {podeGerenciar && podeExcluir(ordem) && (
                     <button
                       type="button"
                       title="Excluir ordem"
@@ -1074,10 +1105,7 @@ export default function OrdensServico() {
                         paddingTop: 8
                       }}
                     >
-                      <strong>
-                        <Package size={16} style={{ verticalAlign: "middle" }} />
-                        {" "}Solicitação de troca de peça
-                      </strong>
+                      <strong><Package size={16} /> Solicitação de troca de peça</strong>
 
                       {pecasDaOrdem.map(peca => (
                         <div key={peca.id} style={{ marginTop: 8 }}>
@@ -1113,17 +1141,6 @@ export default function OrdensServico() {
                           )}
                         </div>
                       ))}
-                    </div>
-                  )}
-
-                  {ehAdministrador && (
-                    <div style={{ marginTop: 10, fontSize: 12, opacity: 0.7 }}>
-                      {podeEditar(ordem)
-                        ? "O administrador pode editar esta ordem."
-                        : "Esta ordem está protegida contra edição."}
-                      {podeExcluir(ordem)
-                        ? " Ela também pode ser excluída."
-                        : " A exclusão não está disponível para esta ordem."}
                     </div>
                   )}
                 </div>
