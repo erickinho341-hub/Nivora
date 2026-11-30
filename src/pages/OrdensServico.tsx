@@ -7,7 +7,6 @@ import {
   AlertTriangle,
   Package,
   Camera,
-  Wrench,
   Image
 } from "lucide-react";
 import { database } from "../lib/database";
@@ -72,7 +71,6 @@ const formularioInicial = {
 
 function formatarData(data: string | null) {
   if (!data) return "Não agendada";
-
   return new Date(data).toLocaleString("pt-BR");
 }
 
@@ -95,6 +93,30 @@ function nomeStatus(status: string) {
   };
 
   return nomes[status] || status || "Não informado";
+}
+
+function detalharErro(error: unknown): string {
+  if (error instanceof Error) {
+    return error.message;
+  }
+
+  if (typeof error === "object" && error !== null) {
+    const e = error as {
+      message?: string;
+      details?: string;
+      hint?: string;
+      code?: string;
+    };
+
+    return [
+      e.message || "Erro sem mensagem",
+      e.code ? `Código: ${e.code}` : "",
+      e.details ? `Detalhes: ${e.details}` : "",
+      e.hint ? `Orientação: ${e.hint}` : ""
+    ].filter(Boolean).join(" | ");
+  }
+
+  return String(error);
 }
 
 export default function OrdensServico() {
@@ -136,9 +158,8 @@ export default function OrdensServico() {
         error: erroUsuario
       } = await db.auth.getUser();
 
-      if (erroUsuario || !user) {
-        throw new Error("Usuário não autenticado.");
-      }
+      if (erroUsuario) throw erroUsuario;
+      if (!user) throw new Error("Usuário não autenticado.");
 
       const { data: membro, error: erroMembro } = await db
         .from("company_members")
@@ -238,11 +259,7 @@ export default function OrdensServico() {
 
       setSolicitacoes(listaPecas as SolicitacaoPeca[]);
     } catch (error) {
-      setErro(
-        error instanceof Error
-          ? error.message
-          : "Não foi possível carregar as ordens."
-      );
+      setErro(`Erro ao carregar ordens: ${detalharErro(error)}`);
     } finally {
       setCarregando(false);
     }
@@ -291,7 +308,10 @@ export default function OrdensServico() {
 
     const db = database;
 
-    if (!db || !empresaId) return;
+    if (!db || !empresaId) {
+      setErro("Banco de dados ou empresa não identificados. Atualize a tela.");
+      return;
+    }
 
     if (!form.clienteId || !form.elevadorId || !form.titulo.trim()) {
       setErro("Preencha o cliente, o elevador e o título.");
@@ -374,6 +394,17 @@ export default function OrdensServico() {
       if (form.tipo === "part_replacement") {
         const quantidade = Number(form.quantidade);
 
+        const {
+          data: { user },
+          error: erroUsuario
+        } = await db.auth.getUser();
+
+        if (erroUsuario) throw erroUsuario;
+
+        if (!user) {
+          throw new Error("Não foi possível identificar o usuário solicitante.");
+        }
+
         const { data: novaSolicitacao, error: erroSolicitacao } = await db
           .from("maintenance_order_parts")
           .insert({
@@ -383,19 +414,18 @@ export default function OrdensServico() {
             quantity: quantidade,
             defect_description: form.defeito.trim(),
             replacement_reason: form.motivoSubstituicao.trim(),
-            requested_by: (await db.auth.getUser()).data.user?.id || null
+            requested_by: user.id
           })
           .select("id")
           .single();
 
-        if (erroSolicitacao) {
-          throw new Error(
-            "A ordem foi criada, mas não foi possível registrar os detalhes da peça: " +
-            erroSolicitacao.message
-          );
+        if (erroSolicitacao) throw erroSolicitacao;
+
+        if (!novaSolicitacao) {
+          throw new Error("A solicitação da peça não retornou um identificador.");
         }
 
-        if (fotoPeca && novaSolicitacao) {
+        if (fotoPeca) {
           const nomeSeguro = fotoPeca.name.replace(
             /[^a-zA-Z0-9._-]/g,
             "_"
@@ -414,7 +444,7 @@ export default function OrdensServico() {
           if (erroUpload) {
             setMensagem(
               "Solicitação registrada, mas a foto não foi enviada: " +
-              erroUpload.message
+              detalharErro(erroUpload)
             );
           } else {
             const { error: erroAtualizacaoFoto } = await db
@@ -425,20 +455,19 @@ export default function OrdensServico() {
 
             if (erroAtualizacaoFoto) {
               setMensagem(
-                "Solicitação registrada, mas não foi possível vincular a foto."
+                "Solicitação registrada, mas não foi possível vincular a foto: " +
+                detalharErro(erroAtualizacaoFoto)
               );
             }
           }
         }
       }
 
-      if (!mensagem) {
-        setMensagem(
-          form.tipo === "part_replacement"
-            ? "Solicitação de troca de peça registrada com sucesso."
-            : "Ordem de serviço criada com sucesso."
-        );
-      }
+      setMensagem(atual => atual ||
+        (form.tipo === "part_replacement"
+          ? "Solicitação de troca de peça registrada com sucesso."
+          : "Ordem de serviço criada com sucesso.")
+      );
 
       setForm(formularioInicial);
       setFotoPeca(null);
@@ -446,12 +475,12 @@ export default function OrdensServico() {
 
       await carregarDados();
     } catch (error) {
+      const detalhe = detalharErro(error);
+
       setErro(
-        error instanceof Error
-          ? error.message
-          : ordemCriada
-            ? "A ordem foi criada, mas houve uma falha ao registrar os detalhes."
-            : "Não foi possível criar a ordem."
+        ordemCriada
+          ? `A ordem foi criada, mas houve uma falha ao registrar os detalhes: ${detalhe}`
+          : `Não foi possível criar a ordem: ${detalhe}`
       );
 
       if (ordemCriada) {
@@ -737,9 +766,7 @@ export default function OrdensServico() {
             <p>Abertura: {formatarData(ordem.created_at)}</p>
             <p>Agendamento: {formatarData(ordem.scheduled_at)}</p>
 
-            {ordem.description && (
-              <p>{ordem.description}</p>
-            )}
+            {ordem.description && <p>{ordem.description}</p>}
 
             {pecasDaOrdem.length > 0 && (
               <div className="card">
