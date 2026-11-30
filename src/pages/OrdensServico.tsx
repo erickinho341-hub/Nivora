@@ -4,7 +4,11 @@ import {
   ClipboardList,
   RefreshCw,
   Plus,
-  AlertTriangle
+  AlertTriangle,
+  Package,
+  Camera,
+  Wrench,
+  Image
 } from "lucide-react";
 import { database } from "../lib/database";
 
@@ -39,6 +43,18 @@ type Ordem = {
   created_at: string;
 };
 
+type SolicitacaoPeca = {
+  id: string;
+  maintenance_order_id: string;
+  part_name: string;
+  quantity: number;
+  defect_description: string | null;
+  replacement_reason: string | null;
+  status: string | null;
+  photo_path: string | null;
+  photo_url?: string | null;
+};
+
 const formularioInicial = {
   tipo: "corrective",
   clienteId: "",
@@ -47,7 +63,11 @@ const formularioInicial = {
   titulo: "",
   descricao: "",
   urgencia: "P2",
-  agendamento: ""
+  agendamento: "",
+  nomePeca: "",
+  quantidade: "1",
+  defeito: "",
+  motivoSubstituicao: ""
 };
 
 function formatarData(data: string | null) {
@@ -58,6 +78,7 @@ function formatarData(data: string | null) {
 
 function nomeTipo(tipo: string) {
   if (tipo === "passenger_trapped") return "Passageiro preso";
+  if (tipo === "part_replacement") return "Troca de peça";
   if (tipo === "corrective") return "Corretiva";
   return "Preventiva";
 }
@@ -68,10 +89,12 @@ function nomeStatus(status: string) {
     assigned: "Atribuída",
     in_progress: "Em andamento",
     completed: "Concluída",
-    cancelled: "Cancelada"
+    cancelled: "Cancelada",
+    approved: "Aprovada",
+    rejected: "Rejeitada"
   };
 
-  return nomes[status] || status;
+  return nomes[status] || status || "Não informado";
 }
 
 export default function OrdensServico() {
@@ -80,8 +103,10 @@ export default function OrdensServico() {
   const [elevadores, setElevadores] = useState<Elevador[]>([]);
   const [tecnicos, setTecnicos] = useState<Tecnico[]>([]);
   const [ordens, setOrdens] = useState<Ordem[]>([]);
+  const [solicitacoes, setSolicitacoes] = useState<SolicitacaoPeca[]>([]);
 
   const [form, setForm] = useState(formularioInicial);
+  const [fotoPeca, setFotoPeca] = useState<File | null>(null);
   const [mostrarFormulario, setMostrarFormulario] = useState(false);
 
   const [carregando, setCarregando] = useState(true);
@@ -168,10 +193,50 @@ export default function OrdensServico() {
       if (resultadoTecnicos.error) throw resultadoTecnicos.error;
       if (resultadoOrdens.error) throw resultadoOrdens.error;
 
+      const listaOrdens = (resultadoOrdens.data || []) as Ordem[];
+
       setClientes(resultadoClientes.data || []);
       setElevadores(resultadoElevadores.data || []);
       setTecnicos(resultadoTecnicos.data || []);
-      setOrdens(resultadoOrdens.data || []);
+      setOrdens(listaOrdens);
+
+      if (listaOrdens.length === 0) {
+        setSolicitacoes([]);
+        return;
+      }
+
+      const idsOrdens = listaOrdens.map(ordem => ordem.id);
+
+      const { data: pecas, error: erroPecas } = await db
+        .from("maintenance_order_parts")
+        .select(
+          "id, maintenance_order_id, part_name, quantity, defect_description, replacement_reason, status, photo_path"
+        )
+        .eq("company_id", idEmpresa)
+        .in("maintenance_order_id", idsOrdens);
+
+      if (erroPecas) throw erroPecas;
+
+      const listaPecas = await Promise.all(
+        (pecas || []).map(async (peca) => {
+          let photoUrl: string | null = null;
+
+          if (peca.photo_path) {
+            const { data: fotoAssinada } = await db.storage
+              .from("nivora-ordens-pecas")
+              .createSignedUrl(peca.photo_path, 3600);
+
+            photoUrl = fotoAssinada?.signedUrl || null;
+          }
+
+          return {
+            ...peca,
+            photo_url: photoUrl
+          };
+        })
+      );
+
+      setSolicitacoes(listaPecas as SolicitacaoPeca[]);
     } catch (error) {
       setErro(
         error instanceof Error
@@ -200,6 +265,27 @@ export default function OrdensServico() {
     elevador => elevador.client_id === form.clienteId
   );
 
+  function obterNomeCliente(id: string) {
+    return clientes.find(item => item.id === id)?.name || "Cliente";
+  }
+
+  function obterNomeElevador(id: string) {
+    return elevadores.find(item => item.id === id)?.identification || "Elevador";
+  }
+
+  function obterNomeTecnico(id: string | null) {
+    if (!id) return "Aguardando designação";
+
+    return tecnicos.find(item => item.id === id)?.name ||
+      "Técnico não localizado";
+  }
+
+  function obterPecaDaOrdem(ordemId: string) {
+    return solicitacoes.filter(
+      item => item.maintenance_order_id === ordemId
+    );
+  }
+
   async function criarOrdem(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
@@ -217,9 +303,41 @@ export default function OrdensServico() {
       return;
     }
 
+    if (form.tipo === "part_replacement") {
+      if (
+        !form.nomePeca.trim() ||
+        !form.defeito.trim() ||
+        !form.motivoSubstituicao.trim()
+      ) {
+        setErro(
+          "Informe o nome da peça, o defeito e o motivo da substituição."
+        );
+        return;
+      }
+
+      const quantidade = Number(form.quantidade);
+
+      if (!Number.isFinite(quantidade) || quantidade <= 0) {
+        setErro("Informe uma quantidade válida para a peça.");
+        return;
+      }
+
+      if (fotoPeca && fotoPeca.size > 5 * 1024 * 1024) {
+        setErro("A foto deve ter no máximo 5 MB.");
+        return;
+      }
+
+      if (fotoPeca && !fotoPeca.type.startsWith("image/")) {
+        setErro("O arquivo anexado precisa ser uma imagem.");
+        return;
+      }
+    }
+
     setSalvando(true);
     setErro("");
     setMensagem("");
+
+    let ordemCriada = false;
 
     try {
       const dados = {
@@ -239,14 +357,91 @@ export default function OrdensServico() {
           : null
       };
 
-      const { error } = await db
+      const { data: novaOrdem, error: erroOrdem } = await db
         .from("maintenance_orders")
-        .insert(dados);
+        .insert(dados)
+        .select("id")
+        .single();
 
-      if (error) throw error;
+      if (erroOrdem) throw erroOrdem;
 
-      setMensagem("Ordem de serviço criada com sucesso.");
+      if (!novaOrdem) {
+        throw new Error("Não foi possível obter o identificador da ordem.");
+      }
+
+      ordemCriada = true;
+
+      if (form.tipo === "part_replacement") {
+        const quantidade = Number(form.quantidade);
+
+        const { data: novaSolicitacao, error: erroSolicitacao } = await db
+          .from("maintenance_order_parts")
+          .insert({
+            company_id: empresaId,
+            maintenance_order_id: novaOrdem.id,
+            part_name: form.nomePeca.trim(),
+            quantity: quantidade,
+            defect_description: form.defeito.trim(),
+            replacement_reason: form.motivoSubstituicao.trim(),
+            requested_by: (await db.auth.getUser()).data.user?.id || null
+          })
+          .select("id")
+          .single();
+
+        if (erroSolicitacao) {
+          throw new Error(
+            "A ordem foi criada, mas não foi possível registrar os detalhes da peça: " +
+            erroSolicitacao.message
+          );
+        }
+
+        if (fotoPeca && novaSolicitacao) {
+          const nomeSeguro = fotoPeca.name.replace(
+            /[^a-zA-Z0-9._-]/g,
+            "_"
+          );
+
+          const caminhoFoto =
+            `${empresaId}/${novaOrdem.id}/${Date.now()}-${nomeSeguro}`;
+
+          const { error: erroUpload } = await db.storage
+            .from("nivora-ordens-pecas")
+            .upload(caminhoFoto, fotoPeca, {
+              upsert: false,
+              contentType: fotoPeca.type
+            });
+
+          if (erroUpload) {
+            setMensagem(
+              "Solicitação registrada, mas a foto não foi enviada: " +
+              erroUpload.message
+            );
+          } else {
+            const { error: erroAtualizacaoFoto } = await db
+              .from("maintenance_order_parts")
+              .update({ photo_path: caminhoFoto })
+              .eq("id", novaSolicitacao.id)
+              .eq("company_id", empresaId);
+
+            if (erroAtualizacaoFoto) {
+              setMensagem(
+                "Solicitação registrada, mas não foi possível vincular a foto."
+              );
+            }
+          }
+        }
+      }
+
+      if (!mensagem) {
+        setMensagem(
+          form.tipo === "part_replacement"
+            ? "Solicitação de troca de peça registrada com sucesso."
+            : "Ordem de serviço criada com sucesso."
+        );
+      }
+
       setForm(formularioInicial);
+      setFotoPeca(null);
       setMostrarFormulario(false);
 
       await carregarDados();
@@ -254,26 +449,17 @@ export default function OrdensServico() {
       setErro(
         error instanceof Error
           ? error.message
-          : "Não foi possível criar a ordem."
+          : ordemCriada
+            ? "A ordem foi criada, mas houve uma falha ao registrar os detalhes."
+            : "Não foi possível criar a ordem."
       );
+
+      if (ordemCriada) {
+        await carregarDados();
+      }
     } finally {
       setSalvando(false);
     }
-  }
-
-  function obterNomeCliente(id: string) {
-    return clientes.find(item => item.id === id)?.name || "Cliente";
-  }
-
-  function obterNomeElevador(id: string) {
-    return elevadores.find(item => item.id === id)?.identification || "Elevador";
-  }
-
-  function obterNomeTecnico(id: string | null) {
-    if (!id) return "Aguardando designação";
-
-    return tecnicos.find(item => item.id === id)?.name ||
-      "Técnico não localizado";
   }
 
   if (carregando) {
@@ -290,12 +476,13 @@ export default function OrdensServico() {
       <h2>Ordens de serviço</h2>
 
       <p>
-        Abertura e acompanhamento de atendimentos corretivos.
+        Abertura e acompanhamento de atendimentos, corretivas e solicitações de peças.
       </p>
 
       {erro && (
         <div className="card" style={{ color: "#dc2626" }}>
-          {erro}
+          <AlertTriangle size={18} />
+          <p>{erro}</p>
         </div>
       )}
 
@@ -315,6 +502,9 @@ export default function OrdensServico() {
           Em andamento:{" "}
           {ordens.filter(item => item.status === "in_progress").length}
         </p>
+        <p>
+          Solicitações de troca de peças: {solicitacoes.length}
+        </p>
       </div>
 
       <button
@@ -328,7 +518,7 @@ export default function OrdensServico() {
 
       {mostrarFormulario && (
         <form className="card" onSubmit={criarOrdem}>
-          <h3>Nova ordem</h3>
+          <h3>Nova ordem de serviço</h3>
 
           <label>Tipo de atendimento</label>
           <select
@@ -337,6 +527,7 @@ export default function OrdensServico() {
           >
             <option value="corrective">Manutenção corretiva</option>
             <option value="passenger_trapped">Passageiro preso</option>
+            <option value="part_replacement">Troca de peça</option>
           </select>
 
           {form.tipo === "passenger_trapped" && (
@@ -419,20 +610,92 @@ export default function OrdensServico() {
             </>
           )}
 
+          {form.tipo === "part_replacement" && (
+            <div className="card">
+              <h3>
+                <Package size={19} style={{ verticalAlign: "middle" }} />
+                Dados da peça solicitada
+              </h3>
+
+              <label>Nome da peça</label>
+              <input
+                value={form.nomePeca}
+                onChange={event => atualizarCampo("nomePeca", event.target.value)}
+                placeholder="Ex.: Sensor, botoeira, contato..."
+                required
+              />
+
+              <label>Quantidade</label>
+              <input
+                type="number"
+                min="0.01"
+                step="any"
+                value={form.quantidade}
+                onChange={event => atualizarCampo("quantidade", event.target.value)}
+                required
+              />
+
+              <label>Defeito identificado</label>
+              <textarea
+                value={form.defeito}
+                onChange={event => atualizarCampo("defeito", event.target.value)}
+                rows={3}
+                placeholder="Descreva o defeito identificado na peça."
+                required
+              />
+
+              <label>Motivo da substituição</label>
+              <textarea
+                value={form.motivoSubstituicao}
+                onChange={event => atualizarCampo("motivoSubstituicao", event.target.value)}
+                rows={3}
+                placeholder="Explique por que a substituição está sendo solicitada."
+                required
+              />
+
+              <label>
+                <Camera size={16} style={{ verticalAlign: "middle" }} />
+                Foto da peça (opcional)
+              </label>
+
+              <input
+                type="file"
+                accept="image/*"
+                onChange={event => setFotoPeca(event.target.files?.[0] || null)}
+              />
+
+              {fotoPeca && (
+                <p>
+                  <Image size={15} style={{ verticalAlign: "middle" }} />
+                  Arquivo selecionado: {fotoPeca.name}
+                </p>
+              )}
+
+              <p style={{ fontSize: 12 }}>
+                A foto deve ter até 5 MB. O arquivo será armazenado no
+                espaço privado de documentos do NIVORA.
+              </p>
+            </div>
+          )}
+
           <label>Título da ordem</label>
           <input
             value={form.titulo}
             onChange={event => atualizarCampo("titulo", event.target.value)}
-            placeholder="Ex.: Elevador apresenta falha de funcionamento"
+            placeholder={
+              form.tipo === "part_replacement"
+                ? "Ex.: Solicitação de substituição de peça"
+                : "Ex.: Elevador apresenta falha de funcionamento"
+            }
             required
           />
 
-          <label>Descrição da ocorrência</label>
+          <label>Descrição complementar</label>
           <textarea
             value={form.descricao}
             onChange={event => atualizarCampo("descricao", event.target.value)}
             rows={4}
-            placeholder="Descreva o problema relatado ou identificado."
+            placeholder="Informações adicionais sobre a ordem de serviço."
           />
 
           <button
@@ -440,7 +703,11 @@ export default function OrdensServico() {
             className="primary"
             disabled={salvando}
           >
-            {salvando ? "Salvando ordem..." : "Criar ordem de serviço"}
+            {salvando
+              ? "Registrando solicitação..."
+              : form.tipo === "part_replacement"
+                ? "Registrar solicitação de peça"
+                : "Criar ordem de serviço"}
           </button>
         </form>
       )}
@@ -454,24 +721,72 @@ export default function OrdensServico() {
         </div>
       )}
 
-      {ordens.map(ordem => (
-        <div className="card" key={ordem.id}>
-          <strong>{ordem.title}</strong>
+      {ordens.map(ordem => {
+        const pecasDaOrdem = obterPecaDaOrdem(ordem.id);
 
-          <p>Tipo: {nomeTipo(ordem.type)}</p>
-          <p>Cliente: {obterNomeCliente(ordem.client_id)}</p>
-          <p>Elevador: {obterNomeElevador(ordem.elevator_id)}</p>
-          <p>Técnico: {obterNomeTecnico(ordem.technician_id)}</p>
-          <p>Prioridade: {ordem.urgency}</p>
-          <p>Status: {nomeStatus(ordem.status)}</p>
-          <p>Abertura: {formatarData(ordem.created_at)}</p>
-          <p>Agendamento: {formatarData(ordem.scheduled_at)}</p>
+        return (
+          <div className="card" key={ordem.id}>
+            <strong>{ordem.title}</strong>
 
-          {ordem.description && (
-            <p>{ordem.description}</p>
-          )}
-        </div>
-      ))}
+            <p>Tipo: {nomeTipo(ordem.type)}</p>
+            <p>Cliente: {obterNomeCliente(ordem.client_id)}</p>
+            <p>Elevador: {obterNomeElevador(ordem.elevator_id)}</p>
+            <p>Técnico: {obterNomeTecnico(ordem.technician_id)}</p>
+            <p>Prioridade: {ordem.urgency}</p>
+            <p>Status: {nomeStatus(ordem.status)}</p>
+            <p>Abertura: {formatarData(ordem.created_at)}</p>
+            <p>Agendamento: {formatarData(ordem.scheduled_at)}</p>
+
+            {ordem.description && (
+              <p>{ordem.description}</p>
+            )}
+
+            {pecasDaOrdem.length > 0 && (
+              <div className="card">
+                <h4>
+                  <Package size={17} style={{ verticalAlign: "middle" }} />
+                  Solicitação de troca de peça
+                </h4>
+
+                {pecasDaOrdem.map(peca => (
+                  <div key={peca.id}>
+                    <p><strong>Peça:</strong> {peca.part_name}</p>
+                    <p><strong>Quantidade:</strong> {peca.quantity}</p>
+                    <p>
+                      <strong>Defeito:</strong>{" "}
+                      {peca.defect_description || "Não informado"}
+                    </p>
+                    <p>
+                      <strong>Motivo:</strong>{" "}
+                      {peca.replacement_reason || "Não informado"}
+                    </p>
+                    <p>
+                      <strong>Status da solicitação:</strong>{" "}
+                      {nomeStatus(peca.status || "")}
+                    </p>
+
+                    {peca.photo_url && (
+                      <div style={{ marginTop: 10 }}>
+                        <p><strong>Foto anexada:</strong></p>
+                        <img
+                          src={peca.photo_url}
+                          alt={`Foto da peça ${peca.part_name}`}
+                          style={{
+                            maxWidth: "220px",
+                            width: "100%",
+                            borderRadius: "10px",
+                            border: "1px solid #64748b"
+                          }}
+                        />
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
 
       <button
         type="button"
