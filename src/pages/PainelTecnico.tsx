@@ -1057,7 +1057,7 @@ export default function PainelTecnico({
 
                   return (
                     <details key={item.id} style={cartaoManutencao}>
-                      <summary style={resumoCartao}>
+                      <summary style={resumoCartao} onClick={event => { event.preventDefault(); window.open(window.location.origin + window.location.pathname + "?manutencao=" + encodeURIComponent(item.id), "_blank", "noopener,noreferrer"); }}>
                         <div style={{ minWidth: 0 }}>
                           <strong style={{ display: "block", fontSize: 15 }}>
                             {elevadores[item.elevator_id] || "Elevador"}
@@ -1082,7 +1082,7 @@ export default function PainelTecnico({
                           </small>
                         </div>
                         <span style={{ color: tema.ciano, fontSize: 12, flexShrink: 0 }}>
-                          Ver detalhes <ChevronRight size={14} />
+                          Abrir documento completo <ChevronRight size={14} />
                         </span>
                       </summary>
 
