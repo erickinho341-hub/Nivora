@@ -336,7 +336,7 @@ export default function Clientes() {
     const mensagem = [
       `Olá, ${cliente.name}!`,
       "",
-      "Seu acesso ao NIVORA CLIENT está disponível.",
+      cliente.user_id\n        ? "Seu acesso ao NIVORA CLIENT está disponível."\n        : "Estamos preparando seu acesso ao NIVORA CLIENT. O convite de ativação será enviado ao e-mail cadastrado.",
       "Acesse: https://erickinho341-hub.github.io/Nivora/",
       "",
       "Como começar:",
