@@ -184,6 +184,16 @@ const estilos = `
 .nv-metric-value {margin:16px 0 5px;color:#f1f8ff;font:800 27px 'Manrope',sans-serif}
 .nv-metric-label {color:#b9cde0;font-size:11px;font-weight:700;line-height:1.4}
 .nv-metric-caption {margin-top:5px;color:#718ba5;font-size:9px;line-height:1.4}
+.nv-analytics-chart {padding:20px;border:1px solid rgba(117,163,204,.15);border-radius:15px;background:#0c1c2e;margin-top:16px}
+.nv-analytics-chart h3 {margin:0 0 6px;color:#e6f2ff;font:700 14px 'Manrope',sans-serif}
+.nv-analytics-chart>p {margin:0 0 18px;color:#829bb5;font-size:10px;line-height:1.5}
+.nv-status-row {display:grid;grid-template-columns:minmax(105px,150px) 1fr 35px;align-items:center;gap:12px;margin:13px 0}
+.nv-status-name {color:#b9cde0;font-size:11px}
+.nv-status-track {height:9px;border-radius:20px;background:#172d43;overflow:hidden}
+.nv-status-fill {height:100%;border-radius:20px;min-width:0}
+.nv-status-count {color:#e8f4ff;text-align:right;font-size:11px;font-weight:800;font-variant-numeric:tabular-nums}
+.nv-analytics-empty {padding:15px;border:1px dashed rgba(117,163,204,.2);border-radius:10px;color:#829bb5;font-size:11px}
+@media(max-width:520px) {.nv-status-row {grid-template-columns:95px 1fr 25px;gap:8px}.nv-status-name {font-size:10px}}
 .nv-metrics-loading {display:flex;align-items:center;gap:9px;color:#82a5c4;font-size:11px;margin:0 0 18px}
 .nv-metrics-error {padding:12px 14px;border:1px solid rgba(225,76,76,.25);border-radius:10px;background:rgba(225,76,76,.1);color:#ffb2b2;font-size:11px;margin-bottom:16px}
 .nv-metrics-info {padding:12px 14px;border:1px solid rgba(79,171,222,.17);border-radius:10px;background:rgba(28,103,153,.1);color:#9bbbd4;font-size:11px;margin-bottom:16px}
@@ -290,6 +300,9 @@ export default function App() {
   const [metrics, setMetrics] = useState<DashboardMetrics>(emptyMetrics);
   const [loadingMetrics, setLoadingMetrics] = useState(false);
   const [metricsError, setMetricsError] = useState<string | null>(null);
+  const [orderStatusSummary, setOrderStatusSummary] = useState<
+    { label: string; count: number; color: string }[]
+  >([]);
 
   const [resultado, setResultado] = useState<{
     conectado: boolean;
@@ -499,7 +512,7 @@ export default function App() {
       activeModule !== "dashboard" ||
       !database
     ) {
-      setMetrics(emptyMetrics);
+      setMetrics(emptyMetrics);\n    setOrderStatusSummary([]);
       setMetricsError(null);
       setLoadingMetrics(false);
       return;
@@ -545,6 +558,34 @@ export default function App() {
         if (pecasResult.error) throw pecasResult.error;
 
         const ordens = ordensResult.data || [];
+        const statusLabels: Record<string, string> = {
+          pending: "Pendente",
+          scheduled: "Agendada",
+          in_progress: "Em andamento",
+          completed: "Concluída",
+          cancelled: "Cancelada",
+          awaiting_approval: "Aguardando aprovação"
+        };
+        const statusColors: Record<string, string> = {
+          pending: "#f5bd68",
+          scheduled: "#61cfff",
+          in_progress: "#a995ff",
+          completed: "#59d6a5",
+          cancelled: "#f18484",
+          awaiting_approval: "#e5a4f4"
+        };
+        const statusCounts = ordens.reduce<Record<string, number>>((acc, ordem) => {
+          const status = String(ordem.status || "pending").toLowerCase();
+          acc[status] = (acc[status] || 0) + 1;
+          return acc;
+        }, {});
+        const statusSummary = Object.entries(statusCounts)
+          .map(([status, count]) => ({
+            label: statusLabels[status] || status.replace(/_/g, " "),
+            count,
+            color: statusColors[status] || "#7e9bb8"
+          }))
+          .sort((a, b) => b.count - a.count);
         const preventivas = preventivasResult.data || [];
 
         const openCalls = ordens.filter(ordem => {
@@ -590,6 +631,7 @@ export default function App() {
               completedOrders + completedPreventives,
             partRequests: pecasResult.count || 0
           });
+          setOrderStatusSummary(statusSummary);
         }
       } catch (error) {
         console.error("Erro ao carregar indicadores NIVORA:", error);
@@ -1007,6 +1049,37 @@ export default function App() {
                   );
                 })}
               </div>
+
+              <section className="nv-analytics-chart">
+                <h3>Ordens de serviço por situação</h3>
+                <p>
+                  Distribuição das ordens registradas nesta empresa, agrupadas
+                  pelo status atual. Os valores representam registros, não uma
+                  comparação de produtividade entre técnicos.
+                </p>
+                {orderStatusSummary.length === 0 ? (
+                  <div className="nv-analytics-empty">
+                    Ainda não há ordens de serviço para apresentar neste gráfico.
+                  </div>
+                ) : (
+                  orderStatusSummary.map(item => {
+                    const total = orderStatusSummary.reduce((sum, row) => sum + row.count, 0);
+                    const percent = total > 0 ? (item.count / total) * 100 : 0;
+                    return (
+                      <div className="nv-status-row" key={item.label}>
+                        <span className="nv-status-name">{item.label}</span>
+                        <div className="nv-status-track">
+                          <div
+                            className="nv-status-fill"
+                            style={{ width: `${percent}%`, background: item.color }}
+                          />
+                        </div>
+                        <span className="nv-status-count">{item.count}</span>
+                      </div>
+                    );
+                  })
+                )}
+              </section>
 
               <div className="nv-bottom-grid">
                 <div className="nv-panel">
