@@ -608,37 +608,15 @@ const estilos = `
 }
 
 @media (max-width: 650px) {
-  .nv-tech-header {
-    padding: 18px;
-  }
-
-  .nv-tech-heading h3 {
-    font-size: 17px;
-  }
-
-  .nv-tech-tabs {
-    grid-template-columns: 1fr;
-    gap: 8px;
-  }
-
-  .nv-tech-tab {
-    justify-content: flex-start;
-    min-height: 49px;
-    padding: 12px 15px;
-  }
-
-  .nv-tech-content .card {
-    padding: 15px;
-  }
-
-  .nv-tech-content {
-    overflow-wrap: anywhere;
-  }
-
-  .nv-tech-content table {
-    display: block;
-    overflow-x: auto;
-  }
+  .nv-tech-header { padding: 11px; margin-bottom: 12px; }
+  .nv-tech-heading h3 { font-size: 14px; }
+  .nv-tech-heading p { font-size: 10px; }
+  .nv-tech-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; }
+  .nv-tech-tab { justify-content:center; min-width:0; min-height:42px; padding:7px 4px; gap:4px; font-size:9px; text-align:center; white-space:normal; }
+  .nv-tech-tab svg { width:13px; height:13px; flex:0 0 auto; }
+  .nv-tech-content .card { padding:12px; }
+  .nv-tech-content { overflow-wrap:anywhere; }
+  .nv-tech-content table { display:block; overflow-x:auto; }
 }
 `;
 
