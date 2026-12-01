@@ -1380,6 +1380,13 @@ export default function App() {
                                     strokeDashoffset={-offset}
                                     transform="rotate(-90 70 70)"
                                     className="nv-donut-segment"
+                                    onClick={() => setAnalyticsFilter({
+                                      kind: chart.kind,
+                                      value: chart.kind === "status"
+                                        ? ({ "Pendente": "pending", "Agendada": "scheduled", "Em andamento": "in_progress", "Concluída": "completed", "Cancelada": "cancelled", "Aguardando aprovação": "awaiting_approval" } as Record<string, string>)[item.label] || item.label.toLowerCase().replace(/ /g, "_")
+                                        : ({ "Corretiva": "corrective", "Preventiva": "preventive", "Troca de peças": "part_replacement", "Inspeção": "inspection", "Outros": "other" } as Record<string, string>)[item.label] || item.label.toLowerCase().replace(/ /g, "_"),
+                                      label: item.label
+                                    })}
                                   />
                                 );
                                 offset += length;
