@@ -456,6 +456,22 @@ const estilos = `
   .nv-management-shortcuts {grid-template-columns:1fr}
 }
 
+.nv-chart-drill {width:100%;padding:0;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer;transition:.18s}
+.nv-chart-drill:hover {filter:brightness(1.18);transform:translateX(3px)}
+.nv-drill-arrow {color:#55c9f4;opacity:.55}
+.nv-month-drill {border:0;background:transparent;color:inherit;cursor:pointer;padding:0;transition:.18s}
+.nv-month-drill:hover {transform:translateY(-4px);filter:brightness(1.2)}
+.nv-drill-panel {margin-top:18px;border-color:rgba(73,192,235,.3)}
+.nv-drill-close {display:inline-flex;align-items:center;gap:7px;padding:8px 11px;border:1px solid rgba(117,163,204,.2);border-radius:9px;background:#10243a;color:#a9c7df;cursor:pointer;font-size:10px}
+.nv-drill-list {display:grid;gap:8px}
+.nv-drill-item {padding:13px 14px;border:1px solid rgba(117,163,204,.13);border-radius:11px;background:rgba(7,17,31,.35)}
+.nv-drill-item-main {display:flex;justify-content:space-between;gap:12px;align-items:center}
+.nv-drill-item-main strong {color:#e5f3ff;font-size:12px}
+.nv-drill-item-main span,.nv-drill-status {color:#83a3bf;font-size:10px;white-space:nowrap}
+.nv-drill-status {padding:5px 8px;border-radius:20px;background:rgba(69,160,208,.12);color:#8bd9f7}
+.nv-drill-item p {margin:8px 0 0;color:#819bb5;font-size:10px;line-height:1.5}
+@media(max-width:560px) {.nv-drill-item-main {align-items:flex-start;flex-direction:column;gap:4px}.nv-drill-close {font-size:0}.nv-drill-close svg {width:16px;height:16px}}
+
 `;
 
 export default function App() {
@@ -485,6 +501,13 @@ export default function App() {
   const [monthlyOrderSummary, setMonthlyOrderSummary] = useState<
     { label: string; count: number }[]
   >([]);
+  const [analyticsOrders, setAnalyticsOrders] = useState<Array<{
+    id: string; title: string | null; status: string | null; type: string | null;
+    created_at: string | null; description: string | null;
+  }>>([]);
+  const [analyticsFilter, setAnalyticsFilter] = useState<{
+    kind: "status" | "type" | "month"; value: string; label: string;
+  } | null>(null);
 
   const [resultado, setResultado] = useState<{
     conectado: boolean;
@@ -698,6 +721,8 @@ export default function App() {
       setOrderStatusSummary([]);
       setOrderTypeSummary([]);
       setMonthlyOrderSummary([]);
+      setAnalyticsOrders([]);
+      setAnalyticsFilter(null);
       setMetricsError(null);
       setLoadingMetrics(false);
       return;
@@ -723,7 +748,7 @@ export default function App() {
 
           database!
             .from("maintenance_orders")
-            .select("status, type, departure_at, created_at")
+            .select("id, title, description, status, type, departure_at, created_at")
             .eq("company_id", companyId),
 
           database!
@@ -843,6 +868,7 @@ export default function App() {
         if (ativo) {
           setOrderTypeSummary(typeSummary);
           setMonthlyOrderSummary(monthlySummary);
+          setAnalyticsOrders(ordens as Array<{ id: string; title: string | null; status: string | null; type: string | null; created_at: string | null; description: string | null }>);
           setMetrics({
             elevators: elevadoresResult.count || 0,
             openCalls,
@@ -1285,13 +1311,30 @@ export default function App() {
                       chart.rows.map(item => {
                         const percent = chart.total > 0 ? (item.count / chart.total) * 100 : 0;
                         return (
-                          <div className="nv-status-row" key={item.label}>
+                          <button
+                            type="button"
+                            className="nv-status-row nv-chart-drill"
+                            key={item.label}
+                            onClick={() => setAnalyticsFilter({
+                              kind: chart.title === "Ordens por situação" ? "status" : "type",
+                              value: chart.title === "Ordens por situação"
+                                ? Object.keys({ pending: 1, scheduled: 1, in_progress: 1, completed: 1, cancelled: 1, awaiting_approval: 1 }).find(key => ({
+                                    pending: "Pendente", scheduled: "Agendada", in_progress: "Em andamento",
+                                    completed: "Concluída", cancelled: "Cancelada",
+                                    awaiting_approval: "Aguardando aprovação"
+                                  }[key] === item.label)) || item.label.toLowerCase().replace(/ /g, "_")
+                                : ({ "Corretiva": "corrective", "Preventiva": "preventive", "Troca de peças": "part_replacement", "Inspeção": "inspection", "Outros": "other" } as Record<string, string>)[item.label] || item.label.toLowerCase().replace(/ /g, "_"),
+                              label: item.label
+                            })}
+                            aria-label={`Ver ${item.count} ordens: ${item.label}`}
+                          >
                             <span className="nv-status-name">{item.label}</span>
-                            <div className="nv-status-track">
-                              <div className="nv-status-fill" style={{ width: `${percent}%`, background: item.color }} />
-                            </div>
+                            <span className="nv-status-track">
+                              <span className="nv-status-fill" style={{ width: `${percent}%`, background: item.color }} />
+                            </span>
                             <span className="nv-status-count">{item.count}</span>
-                          </div>
+                            <ChevronRight size={14} className="nv-drill-arrow" />
+                          </button>
                         );
                       })
                     )}
@@ -1313,17 +1356,64 @@ export default function App() {
                     const max = Math.max(1, ...monthlyOrderSummary.map(row => row.count));
                     const height = item.count === 0 ? 4 : Math.max(10, (item.count / max) * 100);
                     return (
-                      <div className="nv-month-column" key={item.label}>
+                      <button
+                        type="button"
+                        className="nv-month-column nv-month-drill"
+                        key={item.label}
+                        onClick={() => {
+                          const monthIndex = ["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"].indexOf(item.label);
+                          const date = new Date();
+                          const target = new Date(date.getFullYear(), date.getMonth() - (5 - monthlyOrderSummary.indexOf(item)), 1);
+                          setAnalyticsFilter({ kind: "month", value: target.getFullYear() + "-" + String(target.getMonth() + 1).padStart(2, "0"), label: item.label });
+                        }}
+                        aria-label={`Ver ${item.count} ordens de ${item.label}`}
+                      >
                         <strong>{item.count}</strong>
-                        <div className="nv-month-bar-track">
-                          <div className="nv-month-bar" style={{ height: `${height}%` }} />
-                        </div>
+                        <span className="nv-month-bar-track">
+                          <span className="nv-month-bar" style={{ height: `${height}%` }} />
+                        </span>
                         <span>{item.label}</span>
-                      </div>
+                      </button>
                     );
                   })}
                 </div>
               </section>
+
+              {analyticsFilter && (
+                <section className="nv-analytics-chart nv-drill-panel">
+                  <div className="nv-chart-heading">
+                    <div>
+                      <span className="nv-chart-kicker">DETALHAMENTO DOS DADOS</span>
+                      <h3>{analyticsFilter.kind === "month" ? "Ordens de " + analyticsFilter.label : "Ordens: " + analyticsFilter.label}</h3>
+                      <p>Registros que compõem o indicador selecionado.</p>
+                    </div>
+                    <button type="button" className="nv-drill-close" onClick={() => setAnalyticsFilter(null)}>Fechar <X size={14} /></button>
+                  </div>
+                  {(() => {
+                    const filtered = analyticsOrders.filter(order => {
+                      if (analyticsFilter.kind === "status") return String(order.status || "pending").toLowerCase() === analyticsFilter.value;
+                      if (analyticsFilter.kind === "type") return String(order.type || "other").toLowerCase() === analyticsFilter.value;
+                      if (!order.created_at) return false;
+                      const date = new Date(order.created_at);
+                      return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") === analyticsFilter.value;
+                    });
+                    return filtered.length ? (
+                      <div className="nv-drill-list">
+                        {filtered.map(order => (
+                          <article className="nv-drill-item" key={order.id}>
+                            <div className="nv-drill-item-main">
+                              <strong>{order.title || "Ordem de serviço"}</strong>
+                              <span>{order.created_at ? new Date(order.created_at).toLocaleDateString("pt-BR") : "Data não informada"}</span>
+                            </div>
+                            <span className="nv-drill-status">{String(order.status || "pending").replace(/_/g, " ")}</span>
+                            {order.description && <p>{order.description}</p>}
+                          </article>
+                        ))}
+                      </div>
+                    ) : <div className="nv-analytics-empty">Não há ordens nesse recorte.</div>;
+                  })()}
+                </section>
+              )}
 
               <div className="nv-bottom-grid">
                 <div className="nv-panel">
