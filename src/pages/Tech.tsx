@@ -700,7 +700,9 @@ export default function Tech() {
         <div className="nv-tech-content">
           {aba === "planejamento" && <Planejamento />}
 
-          {aba === "ordens" && <OrdensServico />}\n\n          {aba === "tecnicos" && <Tecnicos /> }
+          {aba === "ordens" && <OrdensServico />}
+
+          {aba === "tecnicos" && <Tecnicos /> }
         </div>
       </div>
     </>
