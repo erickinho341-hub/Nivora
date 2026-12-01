@@ -331,7 +331,7 @@ export default function Clientes() {
   }
 
   function compartilharInstrucoesWhatsApp(cliente: Cliente) {
-    let telefone = (cliente.phone || "").replace(/\\D/g, "");
+    let telefone = (cliente.phone || "").replace(/\D/g, "");
     if (telefone.length === 10 || telefone.length === 11) telefone = `55${telefone}`;
     const mensagem = [
       `Olá, ${cliente.name}!`,
@@ -346,7 +346,7 @@ export default function Clientes() {
       "4. Para dúvidas sobre informações técnicas ou atendimento, fale diretamente com a empresa responsável.",
       "",
       "Este portal é destinado à consulta e ao acompanhamento. Não substitui canais de emergência nem a assistência técnica."
-    ].join("\\n");
+    ].join("\n");
     const destino = telefone
       ? `https://wa.me/${telefone}?text=${encodeURIComponent(mensagem)}`
       : `https://wa.me/?text=${encodeURIComponent(mensagem)}`;
