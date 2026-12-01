@@ -1823,7 +1823,6 @@ export default function Elevadores() {
                     <FileText size={18} />
                     Abrir ficha técnica
                   </button>
-                </div>
               </article>
               );
               })}
