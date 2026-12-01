@@ -551,6 +551,8 @@ export default function App() {
   const [analyticsFilter, setAnalyticsFilter] = useState<{
     kind: "status" | "type" | "month"; value: string; label: string;
   } | null>(null);
+  const [analyticsSearch, setAnalyticsSearch] = useState("");
+  const [analyticsExpandedOrder, setAnalyticsExpandedOrder] = useState<string | null>(null);
 
   const [resultado, setResultado] = useState<{
     conectado: boolean;
