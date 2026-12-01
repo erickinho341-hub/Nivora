@@ -14,6 +14,7 @@ import AlertasGestao from "./pages/AlertasGestao";
 import BibliotecaTecnica from "./pages/BibliotecaTecnica";
 import PerfilUsuario from "./pages/PerfilUsuario";
 import IdentidadeEmpresa from "./pages/IdentidadeEmpresa";
+import DetalheManutencao from "./pages/DetalheManutencao";
 
 import { database, testarConexao } from "./lib/database";
 
@@ -1124,6 +1125,10 @@ export default function App() {
   }
 
   if (companyRole === "technician") {
+    const manutencaoId = new URLSearchParams(window.location.search).get("manutencao");
+    if (manutencaoId && tecnico) {
+      return <DetalheManutencao session={session} companyId={tecnico.company_id} tecnico={tecnico} visitaId={manutencaoId} onBack={() => { window.location.href = window.location.origin + window.location.pathname; }} />;
+    }
     if (!tecnico) {
       return (
         <>
