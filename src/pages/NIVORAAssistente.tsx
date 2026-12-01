@@ -1,15 +1,8 @@
 import { useState } from "react";
-import { BrainCircuit, Send, Sparkles, AlertTriangle, RotateCcw } from "lucide-react";
+import { Bot, Send, Plus, AlertCircle } from "lucide-react";
 import { database } from "../lib/database";
 
 type Message = { role: "user" | "assistant"; content: string };
-
-const suggestions = [
-  "Analise este relato de falha e organize hipóteses para investigação segura.",
-  "Resuma este relatório de manutenção para o administrador.",
-  "Identifique informações que estão faltando neste registro técnico.",
-  "Monte um resumo gerencial a partir destas ocorrências."
-];
 
 export default function NIVORAAssistente() {
   const [messages, setMessages] = useState<Message[]>([]);
@@ -17,10 +10,10 @@ export default function NIVORAAssistente() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  async function enviar(texto?: string) {
-    const pergunta = (texto ?? prompt).trim();
+  async function enviar() {
+    const pergunta = prompt.trim();
     if (!pergunta || loading) return;
-    if (!database) { setError("A conexão com o banco não está configurada."); return; }
+    if (!database) { setError("Banco de dados não conectado."); return; }
     setError("");
     setPrompt("");
     const next = [...messages, { role: "user" as const, content: pergunta }];
@@ -31,10 +24,10 @@ export default function NIVORAAssistente() {
         body: { messages: next.slice(-8) }
       });
       if (invokeError) throw invokeError;
-      if (!data?.answer) throw new Error("A IA não retornou uma resposta. Tente novamente.");
+      if (!data?.answer) throw new Error("Não foi possível obter uma resposta.");
       setMessages(current => [...current, { role: "assistant", content: String(data.answer) }]);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Não foi possível consultar o NIVORA AI.");
+      setError(e instanceof Error ? e.message : "Falha ao consultar a IA.");
       setMessages(current => current.slice(0, -1));
       setPrompt(pergunta);
     } finally {
@@ -42,39 +35,32 @@ export default function NIVORAAssistente() {
     }
   }
 
-  return <div style={{ display: "grid", gap: 16 }}>
-    <section className="nv-welcome" style={{ marginBottom: 0 }}>
-      <span className="nv-welcome-label"><Sparkles size={13} style={{ verticalAlign: "middle" }} /> INTELIGÊNCIA ARTIFICIAL · NIVORA AI</span>
-      <h1>Assistente inteligente para a operação.</h1>
-      <p>Organize informações, resuma relatórios e analise padrões a partir dos dados que você fornecer. A IA apoia a equipe; não substitui inspeções, procedimentos ou decisões técnicas.</p>
-    </section>
+  return <section style={{ maxWidth: 900, minHeight: "calc(100vh - 155px)", margin: "0 auto", display: "flex", flexDirection: "column", background: "#0b1b2c", border: "1px solid rgba(117,163,204,.16)", borderRadius: 16, overflow: "hidden" }}>
+    <header style={{ display: "flex", alignItems: "center", gap: 11, padding: "15px 18px", borderBottom: "1px solid rgba(117,163,204,.14)" }}>
+      <span style={{ width: 36, height: 36, display: "grid", placeItems: "center", borderRadius: 11, color: "#061626", background: "linear-gradient(145deg,#56d9ff,#168bdb)" }}><Bot size={21}/></span>
+      <div><strong style={{ display: "block", color: "#eff8ff", fontSize: 14 }}>NIVORA AI</strong><small style={{ color: "#7f9ab5", fontSize: 10 }}>Assistente inteligente</small></div>
+      <button type="button" onClick={() => { setMessages([]); setError(""); setPrompt(""); }} title="Nova conversa" aria-label="Nova conversa" style={{ marginLeft: "auto", display: "grid", placeItems: "center", width: 34, height: 34, borderRadius: 9, border: "1px solid rgba(117,163,204,.2)", background: "transparent", color: "#9eb9d1", cursor: "pointer" }}><Plus size={17}/></button>
+    </header>
 
-    <section className="nv-panel" style={{ display: "grid", gap: 13 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-        <span className="nv-quick-icon"><BrainCircuit size={20}/></span>
-        <div><strong style={{ color: "#e8f4ff", fontSize: 13 }}>Conversa com NIVORA AI</strong><small style={{ display: "block", color: "#829bb5", marginTop: 3 }}>Não inclua nomes, telefones, endereços ou outros dados pessoais de clientes.</small></div>
-        <button type="button" className="nv-logout" style={{ marginLeft: "auto" }} onClick={() => { setMessages([]); setError(""); }}><RotateCcw size={14}/> Limpar</button>
-      </div>
+    <div aria-live="polite" style={{ flex: 1, display: "flex", flexDirection: "column", gap: 14, padding: "22px clamp(14px,4vw,30px)", overflowY: "auto" }}>
+      {messages.length === 0 ? <div style={{ flex: 1, minHeight: 260, display: "grid", placeContent: "center", justifyItems: "center", textAlign: "center", gap: 10 }}>
+        <span style={{ width: 54, height: 54, display: "grid", placeItems: "center", borderRadius: 17, background: "rgba(43,159,224,.13)", color: "#65d7ff" }}><Bot size={30}/></span>
+        <strong style={{ color: "#eaf5ff", fontSize: 19 }}>Como posso ajudar?</strong>
+        <span style={{ color: "#829bb5", fontSize: 12 }}>Pergunte sobre manutenções, relatórios ou sua operação.</span>
+      </div> : messages.map((m, i) => <article key={i} style={{ alignSelf: m.role === "user" ? "flex-end" : "stretch", maxWidth: m.role === "user" ? "85%" : "100%", padding: "12px 15px", borderRadius: 14, background: m.role === "user" ? "#123b59" : "#10243a", border: "1px solid rgba(117,163,204,.13)", whiteSpace: "pre-wrap", color: "#e5f2ff", fontSize: 13, lineHeight: 1.7 }}>
+        {m.role === "assistant" && <small style={{ display: "block", color: "#65d7ff", fontWeight: 800, marginBottom: 5 }}>NIVORA AI</small>}
+        {m.content}
+      </article>)}
+      {loading && <div style={{ color: "#83bcd8", fontSize: 12 }}>NIVORA AI está digitando...</div>}
+    </div>
 
-      {messages.length === 0 ? <div style={{ padding: "18px 12px", border: "1px dashed rgba(117,163,204,.22)", borderRadius: 12 }}>
-        <strong style={{ color: "#d9ebfa", fontSize: 13 }}>Como posso ajudar?</strong>
-        <p style={{ color: "#829bb5", fontSize: 11, margin: "6px 0 13px" }}>Escolha um exemplo ou escreva sua solicitação.</p>
-        <div style={{ display: "grid", gap: 8 }}>
-          {suggestions.map(s => <button key={s} type="button" className="nv-tab" style={{ textAlign: "left", justifyContent: "flex-start" }} onClick={() => void enviar(s)}>{s}</button>)}
-        </div>
-      </div> : <div aria-live="polite" style={{ display: "grid", gap: 12, maxHeight: 480, overflowY: "auto" }}>
-        {messages.map((m, i) => <article key={i} style={{ justifySelf: m.role === "user" ? "end" : "stretch", maxWidth: m.role === "user" ? "88%" : "100%", padding: 13, borderRadius: 12, background: m.role === "user" ? "#123b59" : "#10243a", border: "1px solid rgba(117,163,204,.15)", whiteSpace: "pre-wrap", color: "#e5f2ff", fontSize: 12, lineHeight: 1.65 }}>
-          <small style={{ display: "block", color: "#67d4fa", fontWeight: 800, marginBottom: 6 }}>{m.role === "user" ? "VOCÊ" : "NIVORA AI"}</small>{m.content}
-        </article>)}
-        {loading && <p style={{ color: "#83bcd8", fontSize: 12 }}>NIVORA AI está analisando...</p>}
-      </div>}
-
-      {error && <div className="nv-metrics-error"><AlertTriangle size={14} style={{ verticalAlign: "middle", marginRight: 6 }}/>{error}</div>}
-      <form onSubmit={e => { e.preventDefault(); void enviar(); }} style={{ display: "flex", gap: 8, alignItems: "end" }}>
-        <textarea value={prompt} onChange={e => setPrompt(e.target.value)} maxLength={6000} rows={3} placeholder="Descreva a situação ou cole um trecho do relatório (sem dados pessoais)..." style={{ flex: 1, resize: "vertical", minWidth: 0, padding: 12, borderRadius: 10, border: "1px solid rgba(117,163,204,.25)", background: "#071827", color: "#e8f4ff", font: "12px 'DM Sans',sans-serif" }}/>
-        <button type="submit" disabled={loading || !prompt.trim()} className="nv-test-button" style={{ marginTop: 0, minHeight: 42 }}><Send size={15}/> Enviar</button>
+    <div style={{ padding: "12px clamp(12px,3vw,22px) 14px", borderTop: "1px solid rgba(117,163,204,.14)", background: "#091827" }}>
+      {error && <div style={{ color: "#ffb2b2", fontSize: 11, marginBottom: 8 }}><AlertCircle size={13} style={{ verticalAlign: "middle", marginRight: 5 }}/>{error}</div>}
+      <form onSubmit={e => { e.preventDefault(); void enviar(); }} style={{ display: "flex", alignItems: "end", gap: 9, padding: 7, border: "1px solid rgba(117,163,204,.25)", borderRadius: 13, background: "#071321" }}>
+        <textarea value={prompt} onChange={e => setPrompt(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void enviar(); } }} maxLength={6000} rows={2} placeholder="Envie uma mensagem..." style={{ flex: 1, minWidth: 0, resize: "none", padding: "8px 9px", border: 0, outline: "none", background: "transparent", color: "#e8f4ff", font: "13px 'DM Sans',sans-serif" }}/>
+        <button type="submit" disabled={loading || !prompt.trim()} aria-label="Enviar mensagem" style={{ width: 39, height: 39, flex: "0 0 39px", display: "grid", placeItems: "center", border: 0, borderRadius: 10, background: loading || !prompt.trim() ? "#254258" : "linear-gradient(135deg,#56d9ff,#168bdb)", color: "#061626", cursor: loading || !prompt.trim() ? "not-allowed" : "pointer" }}><Send size={17}/></button>
       </form>
-      <p style={{ margin: 0, color: "#6f8ca8", fontSize: 10, lineHeight: 1.5 }}>As respostas podem conter erros. Confirme informações técnicas em manuais oficiais e procedimentos da empresa. Esta primeira versão analisa apenas o texto enviado nesta conversa; ainda não consulta automaticamente o banco de dados do NIVORA.</p>
-    </section>
-  </div>;
+      <p style={{ margin: "7px 3px 0", textAlign: "center", color: "#637e98", fontSize: 9 }}>A IA pode cometer erros. Confirme informações técnicas antes de tomar decisões.</p>
+    </div>
+  </section>;
 }
