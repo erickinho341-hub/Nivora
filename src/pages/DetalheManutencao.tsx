@@ -13,7 +13,7 @@ const panel = { padding: 16, border: "1px solid " + theme.border, borderRadius: 
 const btn = { display: "inline-flex", alignItems: "center", gap: 7, padding: "9px 12px", border: "1px solid " + theme.border, borderRadius: 8, background: "#102a43", color: theme.text, fontSize: 11, fontWeight: 700, cursor: "pointer" };
 const input = { display: "block", boxSizing: "border-box" as const, width: "100%", marginTop: 5, padding: 10, border: "1px solid " + theme.border, borderRadius: 8, background: theme.panel2, color: theme.text };
 function fmt(v: string | null | undefined) { if (!v) return "Não informado"; const d = new Date(v.length === 10 ? v + "T12:00:00" : v); return Number.isNaN(d.getTime()) ? v : d.toLocaleString("pt-BR"); }
-function labelResult(v: string | undefined) { return v === "performed" ? "Realizado" : v === "not_performed" ? "Não realizado" : v === "not_applicable" ? "Não se aplica" : "Não preenchido"; }
+function labelResult(v: string | undefined) { return v === "performed" ? "Conforme" : v === "not_performed" ? "Não conforme" : v === "not_applicable" ? "Não se aplica" : "Não preenchido"; }
 function Info({ label, value }: { label: string; value: string }) { return <div style={{ padding: 10, borderRadius: 8, background: theme.panel2 }}><small style={{ color: theme.muted }}>{label}</small><strong style={{ display: "block", fontSize: 12, marginTop: 4 }}>{value}</strong></div>; }
 
 export default function DetalheManutencao({ session, companyId, tecnico, visitaId, onBack }: Props) {
