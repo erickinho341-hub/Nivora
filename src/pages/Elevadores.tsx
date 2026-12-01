@@ -21,7 +21,8 @@ import {
   Image,
   Download,
   Eye,
-  Trash2
+  Trash2,
+  ChevronDown
 } from "lucide-react";
 
 interface Cliente {
@@ -418,6 +419,138 @@ const estilos = `
   font-size: 12px;
 }
 
+/* Ordens de manutenção em grupos recolhidos */
+.nivora-elevadores .nv-orders-card {
+  padding-bottom: 16px;
+}
+
+.nivora-elevadores .nv-order-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(170px, .65fr);
+  gap: 10px;
+  margin: 14px 0;
+}
+
+.nivora-elevadores .nv-order-date {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 10px;
+  border: 1px solid #304968;
+  border-radius: 10px;
+  background: #09172a;
+  color: #829bb8;
+}
+
+.nivora-elevadores .nv-order-date input {
+  min-width: 0;
+  padding: 10px 2px;
+  border: 0;
+  box-shadow: none;
+  background: transparent !important;
+}
+
+.nivora-elevadores .nv-order-date input::-webkit-calendar-picker-indicator {
+  filter: invert(1);
+}
+
+.nivora-elevadores .nv-clear-date {
+  border: 0;
+  background: transparent;
+  color: #20bde5;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.nivora-elevadores .nv-order-group {
+  border: 1px solid #294563;
+  border-radius: 11px;
+  overflow: hidden;
+  margin-top: 9px;
+  background: #0c1b30;
+}
+
+.nivora-elevadores .nv-order-group-toggle {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border: 0;
+  background: #12243b;
+  color: #e5edf8;
+  font-weight: 700;
+  text-align: left;
+}
+
+.nivora-elevadores .nv-order-group-meta {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #8fa8c4;
+}
+
+.nivora-elevadores .nv-order-group-meta svg {
+  transition: transform .18s ease;
+}
+
+.nivora-elevadores .nv-order-group-meta svg.is-open {
+  transform: rotate(180deg);
+}
+
+.nivora-elevadores .nv-order-list {
+  padding: 0 10px 10px;
+}
+
+.nivora-elevadores .nv-order-item {
+  padding: 12px 4px;
+  border-bottom: 1px solid #294563;
+}
+
+.nivora-elevadores .nv-order-item:last-child {
+  border-bottom: 0;
+}
+
+.nivora-elevadores .nv-order-item-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.nivora-elevadores .nv-order-status {
+  color: #9fd7ee;
+  font-size: 11px;
+  font-weight: 700;
+  background: #15364d;
+  border-radius: 20px;
+  padding: 4px 8px;
+}
+
+.nivora-elevadores .nv-order-item-details {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  color: #aabbd1;
+  font-size: 12px;
+}
+
+.nivora-elevadores .nv-order-item-details span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+
+@media(max-width:520px) {
+  .nivora-elevadores .nv-order-filters {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media(max-width:420px) {
   .nivora-elevadores .nv-elevator-card .nv-summary {
     grid-template-columns: 1fr 1fr;
@@ -585,6 +718,9 @@ export default function Elevadores() {
 
   const [pesquisa, setPesquisa] = useState("");
   const [mostrarFormulario, setMostrarFormulario] = useState(false);
+  const [pesquisaOrdens, setPesquisaOrdens] = useState("");
+  const [dataOrdem, setDataOrdem] = useState("");
+  const [categoriaOrdemAberta, setCategoriaOrdemAberta] = useState<string | null>(null);
   const [elevadorSelecionado, setElevadorSelecionado] =
     useState<Elevador | null>(null);
 
@@ -1522,47 +1658,156 @@ export default function Elevadores() {
                   )}
                 </div>
 
-                <div className="nv-card">
+                <div className="nv-card nv-orders-card">
                   <div className="nv-heading">
                     <ClipboardList size={21} />
-                    <h3 style={{ margin: 0 }}>Ordens de manutenção</h3>
+                    <div>
+                      <h3 style={{ margin: 0 }}>Ordens de manutenção</h3>
+                      <small>{ordens.length} ordem(ns) registrada(s)</small>
+                    </div>
                   </div>
 
                   {ordens.length === 0 ? (
                     <p>Nenhuma ordem de manutenção registrada.</p>
                   ) : (
                     <>
-                      <p>Total de ordens: {ordens.length}</p>
-
-                      {ordens.map(ordem => (
-                        <div className="nv-item" key={ordem.id}>
-                          <strong style={{ color: "#f1f6ff" }}>
-                            {ordem.title}
-                          </strong>
-                          <p>Tipo: {nomeStatus(ordem.type)}</p>
-                          <p>Situação: {nomeStatus(ordem.status)}</p>
-                          <p>Urgência: {ordem.urgency}</p>
-
-                          {ordem.description && <p>{ordem.description}</p>}
-
-                          {ordem.technician_id && (
-                            <p>
-                              <UserRound size={15} /> Técnico vinculado à ordem
-                            </p>
+                      <div className="nv-order-filters">
+                        <div className="nv-search" style={{ margin: 0 }}>
+                          <Search size={18} className="nv-search-icon" />
+                          <input
+                            value={pesquisaOrdens}
+                            onChange={event => setPesquisaOrdens(event.target.value)}
+                            placeholder="Pesquisar ordem, descrição, situação..."
+                          />
+                          {pesquisaOrdens && (
+                            <button
+                              type="button"
+                              className="nv-clear"
+                              onClick={() => setPesquisaOrdens("")}
+                              aria-label="Limpar pesquisa"
+                            >
+                              <X size={18} />
+                            </button>
                           )}
-
-                          {ordem.scheduled_at && (
-                            <p>
-                              <CalendarDays size={15} /> Agendamento:{" "}
-                              {formatarData(ordem.scheduled_at)}
-                            </p>
-                          )}
-
-                          <small>
-                            Criada em: {formatarData(ordem.created_at)}
-                          </small>
                         </div>
-                      ))}
+                        <div className="nv-order-date">
+                          <CalendarDays size={17} />
+                          <input
+                            type="date"
+                            aria-label="Filtrar ordens pela data de criação"
+                            value={dataOrdem}
+                            onChange={event => setDataOrdem(event.target.value)}
+                          />
+                          {dataOrdem && (
+                            <button
+                              type="button"
+                              className="nv-clear-date"
+                              onClick={() => setDataOrdem("")}
+                            >
+                              Limpar data
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {(() => {
+                        const termo = normalizar(pesquisaOrdens);
+                        const ordensFiltradas = ordens.filter(ordem => {
+                          const data = new Date(ordem.created_at);
+                          const dataLocal = [
+                            data.getFullYear(),
+                            String(data.getMonth() + 1).padStart(2, "0"),
+                            String(data.getDate()).padStart(2, "0")
+                          ].join("-");
+                          const correspondeData = !dataOrdem || dataLocal === dataOrdem;
+                          const texto = [
+                            ordem.title,
+                            ordem.description || "",
+                            ordem.type,
+                            ordem.status,
+                            ordem.urgency
+                          ].join(" ");
+                          return correspondeData &&
+                            (!termo || normalizar(texto).includes(termo));
+                        });
+
+                        const grupos = [
+                          { id: "corrective", titulo: "Corretivas", tipos: ["corrective", "corretiva"] },
+                          { id: "preventive", titulo: "Preventivas", tipos: ["preventive", "preventiva"] },
+                          { id: "part_replacement", titulo: "Troca de peça", tipos: ["part_replacement", "troca de peca", "troca de peça"] }
+                        ].map(grupo => ({
+                          ...grupo,
+                          itens: ordensFiltradas.filter(ordem =>
+                            grupo.tipos.includes(normalizar(ordem.type))
+                          )
+                        }));
+
+                        const conhecidas = grupos.flatMap(grupo => grupo.itens.map(ordem => ordem.id));
+                        const outras = ordensFiltradas.filter(ordem => !conhecidas.includes(ordem.id));
+                        const secoes = [
+                          ...grupos,
+                          ...(outras.length ? [{ id: "other", titulo: "Outras ordens", itens: outras }] : [])
+                        ];
+
+                        return (
+                          <>
+                            <p className="nv-muted">
+                              Exibindo {ordensFiltradas.length} de {ordens.length} ordem(ns)
+                            </p>
+
+                            {secoes.map(grupo => (
+                              <div className="nv-order-group" key={grupo.id}>
+                                <button
+                                  type="button"
+                                  className="nv-order-group-toggle"
+                                  aria-expanded={categoriaOrdemAberta === grupo.id}
+                                  onClick={() => setCategoriaOrdemAberta(
+                                    atual => atual === grupo.id ? null : grupo.id
+                                  )}
+                                >
+                                  <span>{grupo.titulo}</span>
+                                  <span className="nv-order-group-meta">
+                                    {grupo.itens.length}
+                                    <ChevronDown
+                                      size={18}
+                                      className={categoriaOrdemAberta === grupo.id ? "is-open" : ""}
+                                    />
+                                  </span>
+                                </button>
+
+                                {categoriaOrdemAberta === grupo.id && (
+                                  <div className="nv-order-list">
+                                    {grupo.itens.length === 0 ? (
+                                      <p className="nv-muted">Nenhuma ordem nesta categoria com os filtros atuais.</p>
+                                    ) : grupo.itens.map(ordem => (
+                                      <article className="nv-order-item" key={ordem.id}>
+                                        <div className="nv-order-item-top">
+                                          <strong>{ordem.title}</strong>
+                                          <span className="nv-order-status">{nomeStatus(ordem.status)}</span>
+                                        </div>
+                                        <div className="nv-order-item-details">
+                                          <span>Urgência: {ordem.urgency}</span>
+                                          {ordem.description && <span>{ordem.description}</span>}
+                                          {ordem.technician_id && (
+                                            <span><UserRound size={14} /> Técnico vinculado</span>
+                                          )}
+                                          {ordem.scheduled_at && (
+                                            <span><CalendarDays size={14} /> Agendada: {formatarData(ordem.scheduled_at)}</span>
+                                          )}
+                                          <small>Criada em: {formatarData(ordem.created_at)}</small>
+                                        </div>
+                                      </article>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            ))}
+                            {ordensFiltradas.length === 0 && (
+                              <p>Nenhuma ordem encontrada para os filtros informados.</p>
+                            )}
+                          </>
+                        );
+                      })()}
                     </>
                   )}
                 </div>
