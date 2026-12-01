@@ -45,11 +45,8 @@ export default function PerfilUsuario({ session, role, companyId, onClose }: {
     try {
       const {error:authError}=await database.auth.updateUser({data:{full_name:nome.trim(),name:nome.trim(),phone:telefone.trim()}});
       if(authError) throw authError;
-      if(role==="technician" && companyId) {
-        const {error}=await database.from("technicians").update({name:nome.trim(),phone:telefone.trim()||null}).eq("user_id",session.user.id).eq("company_id",companyId);
-        if(error) throw error;
-      } else if(role==="client") {
-        const {error}=await database.from("clients").update({name:nome.trim(),phone:telefone.trim()||null}).eq("user_id",session.user.id);
+      if(role==="technician" || role==="client") {
+        const {error}=await database.rpc("nivora_atualizar_meu_perfil",{p_nome:nome.trim(),p_telefone:telefone.trim()||null});
         if(error) throw error;
       }
       setMensagem("Perfil atualizado. Algumas alterações podem aparecer após atualizar a página.");
