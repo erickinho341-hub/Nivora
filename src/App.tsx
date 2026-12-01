@@ -72,8 +72,8 @@ const modules = [
 
 const managementAlertsModule = {
   id: "team-alerts",
-  name: "NIVORA GESTÃO",
-  description: "Acompanhamento de notificações e atividades dos técnicos.",
+  name: "NIVORA ALERTAS",
+  description: "Notificações, atividades e acompanhamento da equipe técnica.",
   icon: ClipboardList,
   color: "orange"
 };
@@ -281,6 +281,70 @@ const estilos = `
   .nv-metric-label {font-size:10px}
 }
 /* Navegação horizontal no desktop */
+/* Acabamento visual da área de gestão e do Analytics */
+.nv-management-hero {
+  min-height:250px;display:flex;flex-direction:column;justify-content:center;
+  padding:42px clamp(25px,4vw,52px);
+  background:
+    radial-gradient(circle at 82% 42%,rgba(39,188,237,.23),transparent 27%),
+    radial-gradient(circle at 96% 10%,rgba(31,119,197,.18),transparent 30%),
+    linear-gradient(112deg,#102e4d 0%,#0b2037 58%,#102c49 100%);
+}
+.nv-management-hero h1 {max-width:720px;font-size:clamp(27px,3.5vw,39px)}
+.nv-management-hero p {max-width:650px;font-size:14px}
+.nv-management-hero .nv-welcome-label {display:inline-flex;align-items:center;gap:8px}
+.nv-analytics-hero {
+  min-height:205px;padding:32px clamp(22px,3vw,38px);
+  background:
+    radial-gradient(circle at 88% 48%,rgba(35,206,204,.2),transparent 25%),
+    linear-gradient(115deg,#102d49,#0b2037 68%,#103347);
+}
+.nv-analytics-hero h1 {font-size:clamp(25px,3vw,34px)}
+.nv-analytics-hero .nv-welcome-label {letter-spacing:1.5px}
+.nv-module-card {
+  position:relative;overflow:hidden;min-height:218px;padding:23px;
+  background:linear-gradient(145deg,rgba(19,44,69,.98),rgba(10,27,45,.98));
+  box-shadow:0 10px 28px rgba(0,0,0,.12);
+}
+.nv-module-card:after {
+  content:"";position:absolute;width:125px;height:125px;right:-55px;top:-55px;
+  border:1px solid rgba(87,201,242,.12);border-radius:50%;
+  box-shadow:0 0 0 16px rgba(87,201,242,.025),0 0 0 34px rgba(87,201,242,.02);
+  pointer-events:none;
+}
+.nv-module-icon {width:47px;height:47px}
+.nv-module-card h4 {font-size:14px;letter-spacing:.45px}
+.nv-module-card p {font-size:12px;line-height:1.65}
+.nv-module-link {font-size:11px}
+.nv-metric-card {
+  position:relative;overflow:hidden;padding:19px 17px;
+  background:linear-gradient(145deg,#122b45,#0b1c2e);
+  box-shadow:0 9px 25px rgba(0,0,0,.12);
+}
+.nv-metric-card:after {
+  content:"";position:absolute;width:78px;height:78px;right:-36px;top:-36px;
+  border-radius:50%;background:rgba(67,190,235,.055);
+}
+.nv-metric-value {font-size:30px}
+.nv-analytics-chart {
+  padding:24px;background:linear-gradient(145deg,#10253b,#0b1b2c);
+  box-shadow:0 10px 28px rgba(0,0,0,.1);
+}
+.nv-analytics-chart h3 {font-size:16px}
+.nv-analytics-chart>p {font-size:11px;max-width:780px}
+.nv-status-row {margin:17px 0;grid-template-columns:minmax(120px,170px) 1fr 38px}
+.nv-status-track {height:11px;background:#1a344d}
+.nv-panel {box-shadow:0 8px 22px rgba(0,0,0,.08)}
+.nv-section-heading {margin-top:31px}
+@media(max-width:760px) {
+  .nv-management-hero {min-height:220px;padding:26px 21px}
+  .nv-management-hero h1 {font-size:27px}
+  .nv-management-hero p {font-size:12px}
+  .nv-analytics-hero {min-height:190px;padding:25px 20px}
+  .nv-module-card {min-height:190px;padding:19px}
+  .nv-status-row {grid-template-columns:100px 1fr 28px}
+}
+
 @media(min-width:761px) {
   .nv-app {display:block}
   .nv-sidebar {
@@ -1041,8 +1105,8 @@ export default function App() {
             <Tech />
           ) : activeModule === "analytics" && isGestor ? (
             <>
-              <section className="nv-welcome">
-                <span className="nv-welcome-label">NIVORA ANALYTICS</span>
+              <section className="nv-welcome nv-analytics-hero">
+                <span className="nv-welcome-label">INTELIGÊNCIA OPERACIONAL · NIVORA ANALYTICS</span>
                 <h1>Decisões melhores começam com dados confiáveis.</h1>
                 <p>
                   Acompanhe a operação da empresa, identifique tendências e
@@ -1133,13 +1197,13 @@ export default function App() {
             </>
           ) : activeModule === "dashboard" ? (
             <>
-              <section className="nv-welcome">
-                <span className="nv-welcome-label">PLATAFORMA INTELIGENTE DE MANUTENÇÃO</span>
-                <h1>A memória técnica de cada elevador.</h1>
+              <section className="nv-welcome nv-management-hero">
+                <span className="nv-welcome-label">NIVORA GESTÃO · CENTRO DE CONTROLE</span>
+                <h1>Gestão técnica com visão completa da operação.</h1>
                 <p>
-                  Uma plataforma para conectar empresas, clientes e equipes técnicas,
-                  preservar o histórico dos equipamentos e transformar informação
-                  operacional em decisões melhores.
+                  Acesse clientes, elevadores, equipes e indicadores em um só ambiente.
+                  Organize a rotina, acompanhe os registros e mantenha o histórico técnico
+                  de cada equipamento sob controle.
                 </p>
                 <div className="nv-welcome-user">
                   <Activity size={14} />
@@ -1148,8 +1212,8 @@ export default function App() {
               </section>
 
               <div className="nv-section-heading">
-                <h3>Conheça a plataforma</h3>
-                <span>Áreas de trabalho do NIVORA</span>
+                <h3>Áreas de gestão</h3>
+                <span>Escolha um módulo para começar</span>
               </div>
 
               <div className="nv-module-grid">
@@ -1176,14 +1240,14 @@ export default function App() {
 
               <div className="nv-bottom-grid">
                 <div className="nv-panel">
-                  <h3><Database size={18} /> Uma memória técnica organizada</h3>
+                  <h3><Database size={18} /> Histórico técnico centralizado</h3>
                   <p>
                     Cada elevador reúne seus dados cadastrais, manutenções,
                     ocorrências e documentos em um histórico centralizado.
                   </p>
                 </div>
                 <div className="nv-panel">
-                  <h3><ShieldCheck size={18} /> Informação com controle de acesso</h3>
+                  <h3><ShieldCheck size={18} /> Acesso seguro por perfil</h3>
                   <p>
                     Clientes, técnicos e gestores visualizam as informações
                     conforme suas permissões dentro da plataforma.
