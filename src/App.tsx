@@ -456,7 +456,7 @@ const estilos = `
   .nv-management-shortcuts {grid-template-columns:1fr}
 }
 
-.nv-chart-drill {width:100%;padding:0;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer;transition:.18s}
+.nv-chart-drill {grid-template-columns:minmax(105px,150px) 1fr 35px 14px;width:100%;padding:0;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer;transition:.18s}
 .nv-chart-drill:hover {filter:brightness(1.18);transform:translateX(3px)}
 .nv-drill-arrow {color:#55c9f4;opacity:.55}
 .nv-month-drill {border:0;background:transparent;color:inherit;cursor:pointer;padding:0;transition:.18s}
@@ -470,6 +470,7 @@ const estilos = `
 .nv-drill-item-main span,.nv-drill-status {color:#83a3bf;font-size:10px;white-space:nowrap}
 .nv-drill-status {padding:5px 8px;border-radius:20px;background:rgba(69,160,208,.12);color:#8bd9f7}
 .nv-drill-item p {margin:8px 0 0;color:#819bb5;font-size:10px;line-height:1.5}
+@media(max-width:520px) {.nv-chart-drill {grid-template-columns:95px 1fr 25px 12px}}
 @media(max-width:560px) {.nv-drill-item-main {align-items:flex-start;flex-direction:column;gap:4px}.nv-drill-close {font-size:0}.nv-drill-close svg {width:16px;height:16px}}
 
 `;
@@ -1361,7 +1362,6 @@ export default function App() {
                         className="nv-month-column nv-month-drill"
                         key={item.label}
                         onClick={() => {
-                          const monthIndex = ["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"].indexOf(item.label);
                           const date = new Date();
                           const target = new Date(date.getFullYear(), date.getMonth() - (5 - monthlyOrderSummary.indexOf(item)), 1);
                           setAnalyticsFilter({ kind: "month", value: target.getFullYear() + "-" + String(target.getMonth() + 1).padStart(2, "0"), label: item.label });
