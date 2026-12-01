@@ -25,7 +25,7 @@ type Presence = {
   company_id: string;
   technician_id: string;
   is_online: boolean;
-  availability: Availability;
+  availability: string;
   last_seen_at: string | null;
   availability_updated_at: string | null;
   active_order_id: string | null;
