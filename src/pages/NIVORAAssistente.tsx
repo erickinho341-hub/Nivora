@@ -4,7 +4,7 @@ import { database } from "../lib/database";
 
 type Message = { role: "user" | "assistant"; content: string };
 
-export default function NIVORAAssistente() {
+export default function NIVORAAssistente({ audience = "management" }: { audience?: "management" | "technician" | "client" }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [prompt, setPrompt] = useState("");
   const [loading, setLoading] = useState(false);
@@ -38,7 +38,7 @@ export default function NIVORAAssistente() {
   return <section style={{ maxWidth: 900, minHeight: "calc(100vh - 155px)", margin: "0 auto", display: "flex", flexDirection: "column", background: "#0b1b2c", border: "1px solid rgba(117,163,204,.16)", borderRadius: 16, overflow: "hidden" }}>
     <header style={{ display: "flex", alignItems: "center", gap: 11, padding: "15px 18px", borderBottom: "1px solid rgba(117,163,204,.14)" }}>
       <span style={{ width: 36, height: 36, display: "grid", placeItems: "center", borderRadius: 11, color: "#061626", background: "linear-gradient(145deg,#56d9ff,#168bdb)" }}><Bot size={21}/></span>
-      <div><strong style={{ display: "block", color: "#eff8ff", fontSize: 14 }}>NIVORA AI</strong><small style={{ color: "#7f9ab5", fontSize: 10 }}>Assistente inteligente</small></div>
+      <div><strong style={{ display: "block", color: "#eff8ff", fontSize: 14 }}>NIVORA AI</strong><small style={{ color: "#7f9ab5", fontSize: 10 }}>{audience === "technician" ? "Apoio à rotina técnica" : audience === "client" ? "Ajuda e informações sobre seus serviços" : "Assistente inteligente"}</small></div>
       <button type="button" onClick={() => { setMessages([]); setError(""); setPrompt(""); }} title="Nova conversa" aria-label="Nova conversa" style={{ marginLeft: "auto", display: "grid", placeItems: "center", width: 34, height: 34, borderRadius: 9, border: "1px solid rgba(117,163,204,.2)", background: "transparent", color: "#9eb9d1", cursor: "pointer" }}><Plus size={17}/></button>
     </header>
 
@@ -46,7 +46,7 @@ export default function NIVORAAssistente() {
       {messages.length === 0 ? <div style={{ flex: 1, minHeight: 260, display: "grid", placeContent: "center", justifyItems: "center", textAlign: "center", gap: 10 }}>
         <span style={{ width: 54, height: 54, display: "grid", placeItems: "center", borderRadius: 17, background: "rgba(43,159,224,.13)", color: "#65d7ff" }}><Bot size={30}/></span>
         <strong style={{ color: "#eaf5ff", fontSize: 19 }}>Como posso ajudar?</strong>
-        <span style={{ color: "#829bb5", fontSize: 12 }}>Pergunte sobre manutenções, relatórios ou sua operação.</span>
+        <span style={{ color: "#829bb5", fontSize: 12 }}>{audience === "client" ? "Tire dúvidas sobre seus serviços, chamados e acompanhamento de manutenção." : audience === "technician" ? "Peça ajuda para organizar registros, relatórios e dúvidas técnicas gerais." : "Pergunte sobre manutenções, relatórios ou sua operação."}</span>
       </div> : messages.map((m, i) => <article key={i} style={{ alignSelf: m.role === "user" ? "flex-end" : "stretch", maxWidth: m.role === "user" ? "85%" : "100%", padding: "12px 15px", borderRadius: 14, background: m.role === "user" ? "#123b59" : "#10243a", border: "1px solid rgba(117,163,204,.13)", whiteSpace: "pre-wrap", color: "#e5f2ff", fontSize: 13, lineHeight: 1.7 }}>
         {m.role === "assistant" && <small style={{ display: "block", color: "#65d7ff", fontWeight: 800, marginBottom: 5 }}>NIVORA AI</small>}
         {m.content}
