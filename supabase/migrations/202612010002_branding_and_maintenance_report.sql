@@ -31,3 +31,31 @@ create policy "Company managers delete branding" on storage.objects for delete t
   and m.user_id=auth.uid() and m.role in ('administrator','supervisor')
  )
 );
+
+-- Atualização de dados próprios com validação pelo usuário autenticado.
+create or replace function public.nivora_atualizar_meu_perfil(p_nome text, p_telefone text default null)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'Sessão não autenticada.';
+  end if;
+  if coalesce(trim(p_nome), '') = '' then
+    raise exception 'Informe o nome completo.';
+  end if;
+
+  update public.technicians
+     set name = trim(p_nome), phone = nullif(trim(coalesce(p_telefone, '')), '')
+   where user_id = auth.uid();
+
+  update public.clients
+     set name = trim(p_nome), phone = nullif(trim(coalesce(p_telefone, '')), '')
+   where user_id = auth.uid();
+end;
+$$;
+
+revoke all on function public.nivora_atualizar_meu_perfil(text, text) from public;
+grant execute on function public.nivora_atualizar_meu_perfil(text, text) to authenticated;
