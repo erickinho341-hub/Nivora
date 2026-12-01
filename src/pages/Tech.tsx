@@ -116,8 +116,34 @@ const estilos = `
 
 .nv-tech-content .module-page {
   padding: 0;
-  background: transparent;
-  color: #e7f2ff;
+  background: transparent !important;
+  color: #e7f2ff !important;
+}
+
+.nv-tech-content .module-page h2,
+.nv-tech-content .module-page h3,
+.nv-tech-content .module-page h4,
+.nv-tech-content .module-page strong,
+.nv-tech-content .module-page label {
+  color: #edf6ff !important;
+}
+
+.nv-tech-content .module-page p,
+.nv-tech-content .module-page small {
+  color: #91a9c1 !important;
+}
+
+.nv-tech-content .module-page .card button:not(.primary) {
+  padding: 10px 12px;
+  border: 1px solid #29445f;
+  border-radius: 9px;
+  background: #10243a;
+  color: #dceafa;
+}
+
+.nv-tech-content .module-page .card button:not(.primary):hover {
+  border-color: #42bde9;
+  color: #70d9ff;
 }
 
 .nv-tech-content .card {
