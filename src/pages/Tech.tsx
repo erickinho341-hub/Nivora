@@ -4,15 +4,13 @@ import {
   Wrench,
   CalendarDays,
   ClipboardList,
-  Users,
   ChevronRight
 } from "lucide-react";
 
-import Tecnicos from "./Tecnicos";
 import Planejamento from "./Planejamento";
 import OrdensServico from "./OrdensServico";
 
-type Aba = "tecnicos" | "planejamento" | "ordens";
+type Aba = "planejamento" | "ordens";
 
 const estilos = `
 .nv-tech {
@@ -72,7 +70,7 @@ const estilos = `
 
 .nv-tech-tabs {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
   margin-top: 22px;
 }
@@ -283,7 +281,7 @@ const estilos = `
 `;
 
 export default function Tech() {
-  const [aba, setAba] = useState<Aba>("tecnicos");
+  const [aba, setAba] = useState<Aba>("planejamento");
 
   return (
     <>
@@ -299,22 +297,12 @@ export default function Tech() {
             <div>
               <h3>NIVORA TECH</h3>
               <p>
-                Gestão de profissionais, planejamento e ordens de serviço.
+                Planejamento de manutenções e acompanhamento das ordens de serviço.
               </p>
             </div>
           </div>
 
           <div className="nv-tech-tabs">
-            <button
-              type="button"
-              className={`nv-tech-tab ${aba === "tecnicos" ? "active" : ""}`}
-              onClick={() => setAba("tecnicos")}
-            >
-              <Wrench size={18} />
-              Gestão de técnicos
-              {aba === "tecnicos" && <ChevronRight size={15} />}
-            </button>
-
             <button
               type="button"
               className={`nv-tech-tab ${aba === "planejamento" ? "active" : ""}`}
@@ -338,8 +326,6 @@ export default function Tech() {
         </section>
 
         <div className="nv-tech-content">
-          {aba === "tecnicos" && <Tecnicos />}
-
           {aba === "planejamento" && <Planejamento />}
 
           {aba === "ordens" && <OrdensServico />}
