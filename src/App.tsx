@@ -60,6 +60,13 @@ const modules = [
     description: "Cadastro, gestão e acompanhamento dos técnicos.",
     icon: Wrench,
     color: "violet"
+  },
+  {
+    id: "analytics",
+    name: "NIVORA ANALYTICS",
+    description: "Indicadores, desempenho e inteligência operacional.",
+    icon: ChartNoAxesCombined,
+    color: "cyan"
   }
 ];
 
@@ -959,14 +966,76 @@ export default function App() {
             </>
           ) : activeModule === "tech" ? (
             <Tech />
+          ) : activeModule === "analytics" && isGestor ? (
+            <>
+              <section className="nv-welcome">
+                <span className="nv-welcome-label">NIVORA ANALYTICS</span>
+                <h1>Decisões melhores começam com dados confiáveis.</h1>
+                <p>
+                  Acompanhe a operação da empresa, identifique tendências e
+                  consulte os principais indicadores de manutenção e equipamentos.
+                </p>
+              </section>
+
+              <div className="nv-section-heading">
+                <h3>Visão operacional</h3>
+                <span>Indicadores consolidados da empresa</span>
+              </div>
+
+              {loadingMetrics && (
+                <div className="nv-metrics-loading">
+                  <RefreshCw size={14} />
+                  Atualizando indicadores...
+                </div>
+              )}
+              {metricsError && (
+                <div className="nv-metrics-error">{metricsError}</div>
+              )}
+
+              <div className="nv-metrics-grid">
+                {metricCards.map(card => {
+                  const Icon = card.icon;
+                  return (
+                    <div className="nv-metric-card" key={card.label}>
+                      <div className="nv-metric-top">
+                        <span className="nv-metric-icon"><Icon size={18} /></span>
+                      </div>
+                      <div className="nv-metric-value">{card.value}</div>
+                      <div className="nv-metric-label">{card.label}</div>
+                      <div className="nv-metric-caption">{card.caption}</div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="nv-bottom-grid">
+                <div className="nv-panel">
+                  <h3><ChartNoAxesCombined size={18} /> Leitura dos indicadores</h3>
+                  <p>
+                    Estes números formam a primeira camada do Analytics. Nas
+                    próximas etapas, vamos acrescentar evolução mensal, comparação
+                    entre períodos, reincidência de ocorrências e desempenho da equipe,
+                    sempre permitindo chegar aos registros que originaram cada dado.
+                  </p>
+                </div>
+                <div className="nv-panel">
+                  <h3><ShieldCheck size={18} /> Dados da empresa</h3>
+                  <p>
+                    Os indicadores são consultados considerando a empresa vinculada
+                    ao seu acesso. O módulo não altera ordens, cadastros ou históricos.
+                  </p>
+                </div>
+              </div>
+            </>
           ) : activeModule === "dashboard" ? (
             <>
               <section className="nv-welcome">
-                <span className="nv-welcome-label">CENTRAL DE OPERAÇÕES</span>
+                <span className="nv-welcome-label">PLATAFORMA INTELIGENTE DE MANUTENÇÃO</span>
                 <h1>A memória técnica de cada elevador.</h1>
                 <p>
-                  Organize informações, acompanhe manutenções e preserve
-                  o histórico técnico de cada equipamento em uma única plataforma.
+                  Uma plataforma para conectar empresas, clientes e equipes técnicas,
+                  preservar o histórico dos equipamentos e transformar informação
+                  operacional em decisões melhores.
                 </p>
                 <div className="nv-welcome-user">
                   <Activity size={14} />
@@ -975,103 +1044,13 @@ export default function App() {
               </section>
 
               <div className="nv-section-heading">
-                <h3>Indicadores da empresa</h3>
-                <span>Dados atualizados diretamente do Supabase</span>
-              </div>
-
-              {isGestor && companyId ? (
-                <>
-                  {loadingMetrics && (
-                    <div className="nv-metrics-loading">
-                      <RefreshCw size={14} />
-                      Atualizando indicadores...
-                    </div>
-                  )}
-
-                  {metricsError && (
-                    <div className="nv-metrics-error">
-                      {metricsError}
-                    </div>
-                  )}
-
-                  <div className="nv-metrics-grid">
-                    {metricCards.map(card => {
-                      const Icon = card.icon;
-
-                      return (
-                        <div className="nv-metric-card" key={card.label}>
-                          <div className="nv-metric-top">
-                            <span className="nv-metric-icon">
-                              <Icon size={18} />
-                            </span>
-                          </div>
-                          <div className="nv-metric-value">
-                            {card.value}
-                          </div>
-                          <div className="nv-metric-label">
-                            {card.label}
-                          </div>
-                          <div className="nv-metric-caption">
-                            {card.caption}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </>
-              ) : (
-                <div className="nv-metrics-info">
-                  Os indicadores operacionais são exibidos no painel dos
-                  administradores e supervisores vinculados a uma empresa.
-                </div>
-              )}
-
-              <div className="nv-section-heading">
-                <h3>Atalhos rápidos</h3>
-                <span>Acesse as atividades principais</span>
-              </div>
-
-              <div className="nv-quick-grid">
-                <button className="nv-quick" onClick={abrirClientes}>
-                  <span className="nv-quick-icon"><Plus size={19} /></span>
-                  <span>
-                    <strong>Cadastrar cliente</strong>
-                    <small>Adicionar um novo cliente</small>
-                  </span>
-                  <ChevronRight className="nv-quick-arrow" size={17} />
-                </button>
-
-                <button className="nv-quick" onClick={abrirElevadores}>
-                  <span className="nv-quick-icon"><Building2 size={19} /></span>
-                  <span>
-                    <strong>Consultar elevadores</strong>
-                    <small>Acessar equipamentos cadastrados</small>
-                  </span>
-                  <ChevronRight className="nv-quick-arrow" size={17} />
-                </button>
-
-                <button
-                  className="nv-quick"
-                  onClick={() => abrirModulo("tech")}
-                >
-                  <span className="nv-quick-icon"><Wrench size={19} /></span>
-                  <span>
-                    <strong>Gestão técnica</strong>
-                    <small>Equipe e planejamento</small>
-                  </span>
-                  <ChevronRight className="nv-quick-arrow" size={17} />
-                </button>
-              </div>
-
-              <div className="nv-section-heading">
-                <h3>Seus módulos</h3>
-                <span>{visibleModules.length} áreas disponíveis</span>
+                <h3>Conheça a plataforma</h3>
+                <span>Áreas de trabalho do NIVORA</span>
               </div>
 
               <div className="nv-module-grid">
                 {visibleModules.map(module => {
                   const Icon = module.icon;
-
                   return (
                     <button
                       className="nv-module-card"
@@ -1093,15 +1072,18 @@ export default function App() {
 
               <div className="nv-bottom-grid">
                 <div className="nv-panel">
-                  <h3>
-                    <span style={{ color: "#58cafa" }}><Server size={18} /></span>
-                    Conexão da plataforma
-                  </h3>
+                  <h3><Database size={18} /> Uma memória técnica organizada</h3>
                   <p>
-                    Verifique a comunicação entre o NIVORA e o banco de dados.
-                    Este teste não cria nem modifica registros.
+                    Cada elevador reúne seus dados cadastrais, manutenções,
+                    ocorrências e documentos em um histórico centralizado.
                   </p>
-
+                </div>
+                <div className="nv-panel">
+                  <h3><ShieldCheck size={18} /> Informação com controle de acesso</h3>
+                  <p>
+                    Clientes, técnicos e gestores visualizam as informações
+                    conforme suas permissões dentro da plataforma.
+                  </p>
                   <button
                     className="nv-test-button"
                     onClick={verificarSupabase}
@@ -1110,52 +1092,15 @@ export default function App() {
                     <Activity size={15} />
                     {testando ? "Testando conexão..." : "Testar conexão"}
                   </button>
-
                   {resultado && (
                     <div className={`nv-result ${resultado.conectado ? "success" : "error"}`}>
-                      <strong>
-                        {resultado.conectado ? "Conexão confirmada" : "Falha no teste"}
-                      </strong>
+                      <strong>{resultado.conectado ? "Conexão confirmada" : "Falha no teste"}</strong>
                       <p>{resultado.mensagem}</p>
                     </div>
                   )}
                 </div>
-
-                <div className="nv-panel">
-                  <h3>
-                    <span style={{ color: "#58cafa" }}>
-                      <ChartNoAxesCombined size={18} />
-                    </span>
-                    Estrutura NIVORA
-                  </h3>
-
-                  <div className="nv-feature-row">
-                    <span><Database size={17} /></span>
-                    <div>
-                      <strong>Histórico técnico</strong>
-                      <small>Informações organizadas por elevador</small>
-                    </div>
-                  </div>
-
-                  <div className="nv-feature-row">
-                    <span><Wrench size={17} /></span>
-                    <div>
-                      <strong>Gestão de manutenção</strong>
-                      <small>Atividades e equipes técnicas</small>
-                    </div>
-                  </div>
-
-                  <div className="nv-feature-row">
-                    <span><ShieldCheck size={17} /></span>
-                    <div>
-                      <strong>Controle de acesso</strong>
-                      <small>Permissões conforme o perfil</small>
-                    </div>
-                  </div>
-                </div>
               </div>
-            </>
-          ) : (
+            </>          ) : (
             <div className="nv-empty">
               <div className="nv-empty-icon"><SelectedIcon size={36} /></div>
               <h3>{selected?.name || "Módulo não encontrado"}</h3>
