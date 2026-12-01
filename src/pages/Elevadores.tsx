@@ -384,6 +384,46 @@ const estilos = `
   flex-wrap: wrap;
 }
 
+/* Organização compacta da carteira, no padrão da área Clientes */
+.nivora-elevadores .nv-elevators-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 13px;
+  margin-top: 12px;
+}
+
+.nivora-elevadores .nv-elevator-card {
+  background: #12243b;
+  border: 1px solid #294563;
+  border-radius: 14px;
+  padding: 16px;
+  min-width: 0;
+}
+
+.nivora-elevadores .nv-elevator-card .nv-summary {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 13px;
+}
+
+.nivora-elevadores .nv-elevator-card .nv-summary-item {
+  padding: 10px;
+}
+
+.nivora-elevadores .nv-elevator-card .nv-summary-item strong {
+  font-size: 10px;
+}
+
+.nivora-elevadores .nv-elevator-card .nv-summary-item span {
+  font-size: 12px;
+}
+
+@media(max-width:420px) {
+  .nivora-elevadores .nv-elevator-card .nv-summary {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
 @media(max-width:600px) {
   .nivora-elevadores .nv-card {
     padding: 15px;
@@ -544,6 +584,7 @@ export default function Elevadores() {
   const [status, setStatus] = useState("unknown");
 
   const [pesquisa, setPesquisa] = useState("");
+  const [mostrarFormulario, setMostrarFormulario] = useState(false);
   const [elevadorSelecionado, setElevadorSelecionado] =
     useState<Elevador | null>(null);
 
@@ -1548,107 +1589,139 @@ export default function Elevadores() {
       {mensagens}
 
       <div className="nv-card">
-        <div className="nv-heading">
-          <PlusCircle size={21} />
-          <h3 style={{ margin: 0 }}>Novo elevador</h3>
+        <div className="nv-topline">
+          <div>
+            <div className="nv-heading" style={{ margin: 0 }}>
+              <PlusCircle size={21} />
+              <h3 style={{ margin: 0 }}>Novo elevador</h3>
+            </div>
+            <p className="nv-muted" style={{ margin: "6px 0 0" }}>
+              Cadastre um equipamento e vincule ao cliente responsável.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            className={mostrarFormulario ? "nv-secondary" : "nv-primary"}
+            style={{ width: "auto" }}
+            onClick={() => {
+              setMostrarFormulario(valor => !valor);
+              setErro("");
+              setMensagem("");
+            }}
+          >
+            {mostrarFormulario ? <X size={17} /> : <PlusCircle size={17} />}
+            {mostrarFormulario ? "Fechar formulário" : "Cadastrar elevador"}
+          </button>
         </div>
 
-        {clientes.length === 0 && !carregando ? (
-          <p>
-            Cadastre primeiro um cliente no módulo CONNECT para poder
-            vincular um elevador.
-          </p>
-        ) : (
-          <form
-            onSubmit={cadastrarElevador}
-            style={{ display: "grid", gap: 15 }}
-          >
-            <div className="nv-field">
-              <label>Cliente responsável *</label>
-              <select
-                value={clienteId}
-                onChange={event => setClienteId(event.target.value)}
-                required
-              >
-                <option value="">Selecione um cliente</option>
-                {clientes.map(cliente => (
-                  <option key={cliente.id} value={cliente.id}>
-                    {cliente.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="nv-field">
-              <label>Identificação do elevador *</label>
-              <input
-                value={identificacao}
-                onChange={event => setIdentificacao(event.target.value)}
-                placeholder="Ex.: Elevador social 01"
-                required
-              />
-            </div>
-
-            <div className="nv-field">
-              <label>Tipo de elevador</label>
-              <select
-                value={tipo}
-                onChange={event => setTipo(event.target.value)}
-              >
-                <option value="passenger">Passageiros</option>
-                <option value="cargo">Carga</option>
-              </select>
-            </div>
-
-            <div className="nv-field">
-              <label>Fabricante</label>
-              <input
-                value={fabricante}
-                onChange={event => setFabricante(event.target.value)}
-                placeholder="Fabricante"
-              />
-            </div>
-
-            <div className="nv-field">
-              <label>Modelo</label>
-              <input
-                value={modelo}
-                onChange={event => setModelo(event.target.value)}
-                placeholder="Modelo do elevador"
-              />
-            </div>
-
-            <div className="nv-field">
-              <label>Número de série</label>
-              <input
-                value={numeroSerie}
-                onChange={event => setNumeroSerie(event.target.value)}
-                placeholder="Número de série"
-              />
-            </div>
-
-            <div className="nv-field">
-              <label>Estado atual</label>
-              <select
-                value={status}
-                onChange={event => setStatus(event.target.value)}
-              >
-                <option value="unknown">Não verificado</option>
-                <option value="operational">Em operação</option>
-                <option value="unavailable">Indisponível</option>
-                <option value="under_review">Em análise</option>
-              </select>
-            </div>
-
-            <button
-              className="nv-primary"
-              type="submit"
-              disabled={salvando || carregando || !companyId}
+        {mostrarFormulario && (
+          clientes.length === 0 && !carregando ? (
+            <p style={{ marginTop: 16 }}>
+              Cadastre primeiro um cliente no módulo CONNECT para poder
+              vincular um elevador.
+            </p>
+          ) : (
+            <form
+              onSubmit={cadastrarElevador}
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+                gap: 15,
+                marginTop: 20,
+                paddingTop: 18,
+                borderTop: "1px solid #29415d"
+              }}
             >
-              <Save size={18} />
-              {salvando ? "Salvando..." : "Cadastrar elevador"}
-            </button>
-          </form>
+              <div className="nv-field">
+                <label>Cliente responsável *</label>
+                <select
+                  value={clienteId}
+                  onChange={event => setClienteId(event.target.value)}
+                  required
+                >
+                  <option value="">Selecione um cliente</option>
+                  {clientes.map(cliente => (
+                    <option key={cliente.id} value={cliente.id}>
+                      {cliente.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="nv-field">
+                <label>Identificação do elevador *</label>
+                <input
+                  value={identificacao}
+                  onChange={event => setIdentificacao(event.target.value)}
+                  placeholder="Ex.: Elevador social 01"
+                  required
+                />
+              </div>
+
+              <div className="nv-field">
+                <label>Tipo de elevador</label>
+                <select
+                  value={tipo}
+                  onChange={event => setTipo(event.target.value)}
+                >
+                  <option value="passenger">Passageiros</option>
+                  <option value="cargo">Carga</option>
+                </select>
+              </div>
+
+              <div className="nv-field">
+                <label>Fabricante</label>
+                <input
+                  value={fabricante}
+                  onChange={event => setFabricante(event.target.value)}
+                  placeholder="Fabricante"
+                />
+              </div>
+
+              <div className="nv-field">
+                <label>Modelo</label>
+                <input
+                  value={modelo}
+                  onChange={event => setModelo(event.target.value)}
+                  placeholder="Modelo do elevador"
+                />
+              </div>
+
+              <div className="nv-field">
+                <label>Número de série</label>
+                <input
+                  value={numeroSerie}
+                  onChange={event => setNumeroSerie(event.target.value)}
+                  placeholder="Número de série"
+                />
+              </div>
+
+              <div className="nv-field">
+                <label>Estado atual</label>
+                <select
+                  value={status}
+                  onChange={event => setStatus(event.target.value)}
+                >
+                  <option value="unknown">Não verificado</option>
+                  <option value="operational">Em operação</option>
+                  <option value="unavailable">Indisponível</option>
+                  <option value="under_review">Em análise</option>
+                </select>
+              </div>
+
+              <div style={{ gridColumn: "1 / -1" }}>
+                <button
+                  className="nv-primary"
+                  type="submit"
+                  disabled={salvando || carregando || !companyId}
+                >
+                  <Save size={18} />
+                  {salvando ? "Salvando..." : "Cadastrar elevador"}
+                </button>
+              </div>
+            </form>
+          )
         )}
       </div>
 
@@ -1701,11 +1774,12 @@ export default function Elevadores() {
               Exibindo {elevadoresFiltrados.length} de {elevadores.length} elevadores
             </p>
 
-            {elevadoresFiltrados.map(elevador => {
+            <div className="nv-elevators-grid">
+              {elevadoresFiltrados.map(elevador => {
               const cores = corStatus(elevador.status);
 
               return (
-                <div className="nv-item" key={elevador.id}>
+                <article className="nv-elevator-card" key={elevador.id}>
                   <div className="nv-topline">
                     <strong style={{ color: "#f1f6ff", fontSize: 16 }}>
                       {elevador.identification}
@@ -1750,8 +1824,10 @@ export default function Elevadores() {
                     Abrir ficha técnica
                   </button>
                 </div>
+              </article>
               );
-            })}
+              })}
+            </div>
           </>
         )}
       </div>
