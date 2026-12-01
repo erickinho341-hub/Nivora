@@ -10,6 +10,7 @@ import {
 import { database } from "../lib/database";
 import EvidenciasManutencao from "./EvidenciasManutencao";
 import BibliotecaTecnica from "./BibliotecaTecnica";
+import PerfilUsuario from "./PerfilUsuario";
 
 type Availability = "available" | "unavailable" | "busy";
 
@@ -284,6 +285,7 @@ export default function PainelTecnico({
   const [salvandoItem, setSalvandoItem] = useState<string | null>(null);
   const [erro, setErro] = useState("");
   const [mensagem, setMensagem] = useState("");
+  const [mostrarPerfil, setMostrarPerfil] = useState(false);
 
   const primeiroNome = tecnico.name.trim().split(/\s+/)[0] || "Técnico";
 
@@ -846,6 +848,7 @@ export default function PainelTecnico({
                 {session.user.email}
               </small>
             </div>
+            <button type="button" onClick={() => setMostrarPerfil(true)} style={botaoSecundario} aria-label="Editar perfil"><UserRound size={15}/> Perfil</button>
             <button
               type="button"
               onClick={() => void sair()}
@@ -857,6 +860,8 @@ export default function PainelTecnico({
             </button>
           </div>
         </header>
+
+        {mostrarPerfil && <PerfilUsuario session={session} role="technician" companyId={tecnico.company_id} onClose={() => setMostrarPerfil(false)} />}
 
         <section style={{
           marginTop: 22,
