@@ -22,6 +22,7 @@ import {
 
 import { database } from "../lib/database";
 import PerfilUsuario from "./PerfilUsuario";
+import NIVORAAssistente from "./NIVORAAssistente";
 
 type Cliente = {
   id: string;
@@ -95,6 +96,7 @@ export default function PainelCliente({
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
   const [mostrarPerfil, setMostrarPerfil] = useState(false);
+  const [mostrarNivoraAI, setMostrarNivoraAI] = useState(false);
 
   const carregarDados = useCallback(async () => {
     const db = database;
@@ -283,7 +285,7 @@ export default function PainelCliente({
             <RefreshCw size={16} />
             {carregando ? "Atualizando..." : "Atualizar informações"}
           </button>
-        </section>
+        </section>\n\n        <section style={{ ...boasVindas, padding: 18, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 14, flexWrap: "wrap" }}><div><strong style={{ color: "#eaf5ff" }}>Precisa de ajuda?</strong><p style={textoSecundario}>Converse com o NIVORA AI sobre seus serviços e chamados.</p></div><button type="button" className="nav-button" onClick={() => setMostrarNivoraAI(true)}><BrainCircuit size={16} /> Falar com NIVORA AI</button></section>
 
         {erro && (
           <div className="card" style={{ color: "#dc2626" }}>
