@@ -3,12 +3,13 @@ import { useCallback, useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 import type { Session } from "@supabase/supabase-js";
 import {
-  Bell, CalendarDays, CircleCheck, Clock, RefreshCw, UserRound,
+  Bell, BookOpen, CalendarDays, CircleCheck, Clock, RefreshCw, UserRound,
   Wrench, ClipboardList, Play, Send, LogOut, Activity,
   CheckCircle2, AlertCircle, ChevronRight, Wifi
 } from "lucide-react";
 import { database } from "../lib/database";
 import EvidenciasManutencao from "./EvidenciasManutencao";
+import BibliotecaTecnica from "./BibliotecaTecnica";
 
 type Availability = "available" | "unavailable" | "busy";
 
@@ -1344,6 +1345,14 @@ export default function PainelTecnico({
               PERFIL: TÉCNICO
             </span>
           </div>
+        </section>
+
+        <section style={{ marginTop: 26 }}>
+          <h3 style={tituloSecao}>
+            <BookOpen color={tema.ciano} size={19} />
+            Biblioteca Técnica
+          </h3>
+          <BibliotecaTecnica />
         </section>
 
         <footer style={{
