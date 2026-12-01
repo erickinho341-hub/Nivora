@@ -346,6 +346,15 @@ const estilos = `
 .nv-analytics-chart>p {font-size:11px;max-width:780px}
 .nv-status-row {margin:17px 0;grid-template-columns:minmax(120px,170px) 1fr 38px}
 .nv-status-track {height:11px;background:#1a344d}
+.nv-monthly-chart {margin-top:16px}
+.nv-month-bars {height:190px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(10px,3vw,30px);align-items:end;padding:14px 4px 0}
+.nv-month-column {height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:8px;min-width:0}
+.nv-month-column strong {color:#dceeff;font-size:11px;font-variant-numeric:tabular-nums}
+.nv-month-bar-track {height:125px;width:min(100%,42px);display:flex;align-items:flex-end;overflow:hidden;border-radius:8px 8px 3px 3px;background:#172f47}
+.nv-month-bar {width:100%;min-height:4px;border-radius:7px 7px 2px 2px;background:linear-gradient(180deg,#62dcff,#168ed1);box-shadow:0 0 18px rgba(48,181,231,.16);transition:height .3s}
+.nv-month-column span {color:#8ea9c3;font-size:10px;text-transform:uppercase}
+@media(max-width:760px) {.nv-month-bars {height:160px;gap:10px}.nv-month-bar-track {height:105px;width:min(100%,34px)}}
+
 .nv-panel {box-shadow:0 8px 22px rgba(0,0,0,.08)}
 .nv-section-heading {margin-top:31px}
 @media(max-width:760px) {
@@ -411,6 +420,9 @@ export default function App() {
   >([]);
   const [orderTypeSummary, setOrderTypeSummary] = useState<
     { label: string; count: number; color: string }[]
+  >([]);
+  const [monthlyOrderSummary, setMonthlyOrderSummary] = useState<
+    { label: string; count: number }[]
   >([]);
 
   const [resultado, setResultado] = useState<{
@@ -624,6 +636,7 @@ export default function App() {
       setMetrics(emptyMetrics);
       setOrderStatusSummary([]);
       setOrderTypeSummary([]);
+      setMonthlyOrderSummary([]);
       setMetricsError(null);
       setLoadingMetrics(false);
       return;
@@ -649,7 +662,7 @@ export default function App() {
 
           database!
             .from("maintenance_orders")
-            .select("status, type, departure_at")
+            .select("status, type, departure_at, created_at")
             .eq("company_id", companyId),
 
           database!
@@ -716,6 +729,20 @@ export default function App() {
             count, color: typeColors[tipo] || "#7e9bb8"
           }))
           .sort((a, b) => b.count - a.count);
+        const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+        const now = new Date();
+        const months = Array.from({ length: 6 }, (_, index) => {
+          const date = new Date(now.getFullYear(), now.getMonth() - (5 - index), 1);
+          return { key: date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0"), label: monthNames[date.getMonth()], count: 0 };
+        });
+        ordens.forEach(ordem => {
+          if (!ordem.created_at) return;
+          const date = new Date(ordem.created_at);
+          const key = date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0");
+          const month = months.find(item => item.key === key);
+          if (month) month.count += 1;
+        });
+        const monthlySummary = months.map(({ label, count }) => ({ label, count }));
         const preventivas = preventivasResult.data || [];
 
         const openCalls = ordens.filter(ordem => {
@@ -754,6 +781,7 @@ export default function App() {
 
         if (ativo) {
           setOrderTypeSummary(typeSummary);
+          setMonthlyOrderSummary(monthlySummary);
           setMetrics({
             elevators: elevadoresResult.count || 0,
             openCalls,
@@ -1209,6 +1237,32 @@ export default function App() {
                   </section>
                 ))}
               </div>
+
+              <section className="nv-analytics-chart nv-monthly-chart">
+                <div className="nv-chart-heading">
+                  <div>
+                    <span className="nv-chart-kicker">EVOLUÇÃO RECENTE</span>
+                    <h3>Ordens registradas nos últimos seis meses</h3>
+                  </div>
+                  <span className="nv-chart-total">{monthlyOrderSummary.reduce((sum, item) => sum + item.count, 0)} ordens</span>
+                </div>
+                <p>Quantidade de ordens abertas em cada mês, considerando a data de cadastro.</p>
+                <div className="nv-month-bars">
+                  {monthlyOrderSummary.map(item => {
+                    const max = Math.max(1, ...monthlyOrderSummary.map(row => row.count));
+                    const height = item.count === 0 ? 4 : Math.max(10, (item.count / max) * 100);
+                    return (
+                      <div className="nv-month-column" key={item.label}>
+                        <strong>{item.count}</strong>
+                        <div className="nv-month-bar-track">
+                          <div className="nv-month-bar" style={{ height: `${height}%` }} />
+                        </div>
+                        <span>{item.label}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
 
               <div className="nv-bottom-grid">
                 <div className="nv-panel">
