@@ -509,7 +509,7 @@ export default function App() {
       !session ||
       !companyId ||
       !isGestor ||
-      activeModule !== "dashboard" ||
+      activeModule !== "dashboard" && activeModule !== "analytics" ||
       !database
     ) {
       setMetrics(emptyMetrics);\n    setOrderStatusSummary([]);
