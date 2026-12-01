@@ -397,6 +397,9 @@ export default function App() {
   const [orderStatusSummary, setOrderStatusSummary] = useState<
     { label: string; count: number; color: string }[]
   >([]);
+  const [orderTypeSummary, setOrderTypeSummary] = useState<
+    { label: string; count: number; color: string }[]
+  >([]);
 
   const [resultado, setResultado] = useState<{
     conectado: boolean;
@@ -608,6 +611,7 @@ export default function App() {
     ) {
       setMetrics(emptyMetrics);
       setOrderStatusSummary([]);
+      setOrderTypeSummary([]);
       setMetricsError(null);
       setLoadingMetrics(false);
       return;
@@ -681,6 +685,25 @@ export default function App() {
             color: statusColors[status] || "#7e9bb8"
           }))
           .sort((a, b) => b.count - a.count);
+        const typeLabels: Record<string, string> = {
+          corrective: "Corretiva", preventive: "Preventiva",
+          part_replacement: "Troca de peças", inspection: "Inspeção", other: "Outros"
+        };
+        const typeColors: Record<string, string> = {
+          corrective: "#61cfff", preventive: "#59d6a5",
+          part_replacement: "#b8a2ff", inspection: "#f5bd68", other: "#7e9bb8"
+        };
+        const typeCounts = ordens.reduce<Record<string, number>>((acc, ordem) => {
+          const tipo = String(ordem.type || "other").toLowerCase();
+          acc[tipo] = (acc[tipo] || 0) + 1;
+          return acc;
+        }, {});
+        const typeSummary = Object.entries(typeCounts)
+          .map(([tipo, count]) => ({
+            label: typeLabels[tipo] || tipo.replace(/_/g, " "),
+            count, color: typeColors[tipo] || "#7e9bb8"
+          }))
+          .sort((a, b) => b.count - a.count);
         const preventivas = preventivasResult.data || [];
 
         const openCalls = ordens.filter(ordem => {
@@ -718,6 +741,7 @@ export default function App() {
         }).length;
 
         if (ativo) {
+          setOrderTypeSummary(typeSummary);
           setMetrics({
             elevators: elevadoresResult.count || 0,
             openCalls,
@@ -755,14 +779,9 @@ export default function App() {
     ) return;
 
     const chave = `nivora_active_module_${session.user.id}`;
-    const paginaSalva = sessionStorage.getItem(chave);
-
-    const paginaValida =
-      modules.some(module => module.id === paginaSalva) ||
-      (paginaSalva === "admin" && isPlatformAdmin) ||
-      (paginaSalva === "team-alerts" && isGestor);
-
-    setActiveModule(paginaValida ? paginaSalva : "dashboard");
+    // A tela inicial dos gestores é sempre a NIVORA GESTÃO.
+    sessionStorage.removeItem(chave);
+    setActiveModule("dashboard");
   }, [
     session?.user.id,
     isPlatformAdmin,
@@ -991,7 +1010,7 @@ export default function App() {
             onClick={() => abrirModulo("dashboard")}
           >
             <span className="nv-nav-icon"><LayoutDashboard size={19} /></span>
-            Visão geral
+            NIVORA GESTÃO
           </button>
 
           <div className="nv-menu-label" style={{ marginTop: 27 }}>
