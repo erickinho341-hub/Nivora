@@ -48,13 +48,6 @@ const modules = [
     color: "blue"
   },
   {
-    id: "client",
-    name: "NIVORA CLIENT",
-    description: "Portal de clientes, documentos, fotos e aprovações.",
-    icon: Users,
-    color: "cyan"
-  },
-  {
     id: "tech",
     name: "NIVORA TECH",
     description: "Cadastro, gestão e acompanhamento dos técnicos.",
@@ -213,7 +206,7 @@ const estilos = `
 .nv-quick small {display:block;margin-top:4px;color:#829bb5;font-size:10px}
 .nv-quick-arrow {margin-left:auto;color:#58cafa}
 .nv-module-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
-.nv-management-shortcuts {margin-bottom:8px}
+.nv-management-shortcuts {margin-bottom:8px;grid-template-columns:repeat(4,minmax(0,1fr))}
 .nv-management-shortcuts .nv-quick {min-height:75px;padding:16px 18px;background:linear-gradient(120deg,#102943,#0c1e31);box-shadow:0 8px 22px rgba(0,0,0,.1)}
 .nv-management-shortcuts .nv-quick strong {font-size:12px}
 .nv-management-shortcuts .nv-quick small {font-size:10px}
@@ -1319,6 +1312,11 @@ export default function App() {
                   <span><strong>Equipe técnica</strong><small>Técnicos e planejamento</small></span>
                   <ArrowRight className="nv-quick-arrow" size={16} />
                 </button>
+                <button className="nv-quick" onClick={() => abrirModulo("analytics")}>
+                  <span className="nv-quick-icon"><ChartNoAxesCombined size={19} /></span>
+                  <span><strong>Analytics</strong><small>Indicadores e tendências</small></span>
+                  <ArrowRight className="nv-quick-arrow" size={16} />
+                </button>
               </div>
               <div className="nv-section-heading">
                 <h3>Áreas da plataforma</h3>
@@ -1358,23 +1356,10 @@ export default function App() {
                 <div className="nv-panel">
                   <h3><ShieldCheck size={18} /> Acesso seguro por perfil</h3>
                   <p>
-                    Clientes, técnicos e gestores visualizam as informações
-                    conforme suas permissões dentro da plataforma.
+                    Cada perfil encontra uma experiência própria: gestores
+                    organizam a operação, técnicos registram os atendimentos
+                    e clientes acompanham seus equipamentos e documentos.
                   </p>
-                  <button
-                    className="nv-test-button"
-                    onClick={verificarSupabase}
-                    disabled={testando}
-                  >
-                    <Activity size={15} />
-                    {testando ? "Testando conexão..." : "Testar conexão"}
-                  </button>
-                  {resultado && (
-                    <div className={`nv-result ${resultado.conectado ? "success" : "error"}`}>
-                      <strong>{resultado.conectado ? "Conexão confirmada" : "Falha no teste"}</strong>
-                      <p>{resultado.mensagem}</p>
-                    </div>
-                  )}
                 </div>
               </div>
             </>          ) : (
