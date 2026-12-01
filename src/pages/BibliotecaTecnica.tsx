@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import type { CSSProperties } from "react";
 import {
   BookOpen, CircuitBoard, Search, Star, Download, FileText,
   ShieldCheck, ChevronDown, Bookmark
@@ -210,7 +211,7 @@ export default function BibliotecaTecnica() {
   );
 }
 
-const botaoLink: React.CSSProperties = {
+const botaoLink: CSSProperties = {
   display: "inline-flex", alignItems: "center", gap: 6, padding: "8px 10px",
   borderRadius: 8, background: "#12608b", color: "#fff", fontSize: 10, fontWeight: 700
 };
