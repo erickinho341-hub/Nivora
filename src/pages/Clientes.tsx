@@ -907,25 +907,27 @@ export default function Clientes() {
                     <FileText size={15} /> Abrir ficha completa <ChevronRight size={15} />
                   </button>
                   {cliente.user_id ? (
-                    <div style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 8,
-                      color: "#86efac",
-                      fontSize: 12,
-                      fontWeight: 700
-                    }}>
-                      <CircleCheck size={17} />
-                      Acesso vinculado ao portal
-                    </div>
-                    <button
-                      type="button"
-                      style={{ ...botaoSecundario, width: "100%" }}
-                      onClick={() => compartilharInstrucoesWhatsApp(cliente)}
-                    >
-                      <MessageCircle size={16} color="#4ade80" />
-                      Enviar instruções pelo WhatsApp
-                    </button>
+                    <>
+                      <div style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 8,
+                        color: "#86efac",
+                        fontSize: 12,
+                        fontWeight: 700
+                      }}>
+                        <CircleCheck size={17} />
+                        Acesso vinculado ao portal
+                      </div>
+                      <button
+                        type="button"
+                        style={{ ...botaoSecundario, width: "100%" }}
+                        onClick={() => compartilharInstrucoesWhatsApp(cliente)}
+                      >
+                        <MessageCircle size={16} color="#4ade80" />
+                        Enviar instruções pelo WhatsApp
+                      </button>
+                    </>
                   ) : (
                     <>
                       <div style={{
