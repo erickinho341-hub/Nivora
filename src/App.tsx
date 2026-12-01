@@ -751,12 +751,11 @@ export default function App() {
           ordensResult,
           preventivasResult,
           pecasResult,
-          clientesResult,
-          configuracoesElevadoresResult
+          clientesResult
         ] = await Promise.all([
           database!
             .from("elevators")
-            .select("id, client_id, identification, elevator_type, manufacturer, model, serial_number, status")
+            .select("id, client_id, identification, elevator_type, manufacturer, model, serial_number, status", { count: "exact" })
             .eq("company_id", companyId),
 
           database!
@@ -780,10 +779,6 @@ export default function App() {
             .eq("company_id", companyId)
             .order("name"),
 
-          database!
-            .from("elevators")
-            .select("id, client_id, identification, elevator_type, manufacturer, model, serial_number, status")
-            .eq("company_id", companyId)
         ]);
 
         if (elevadoresResult.error) throw elevadoresResult.error;
@@ -791,7 +786,6 @@ export default function App() {
         if (preventivasResult.error) throw preventivasResult.error;
         if (pecasResult.error) throw pecasResult.error;
         if (clientesResult.error) throw clientesResult.error;
-        if (configuracoesElevadoresResult.error) throw configuracoesElevadoresResult.error;
 
         const ordens = ordensResult.data || [];
         const statusLabels: Record<string, string> = {
@@ -896,7 +890,7 @@ export default function App() {
           setMonthlyOrderSummary(monthlySummary);
           setAnalyticsOrders(ordens as Array<{ id: string; title: string | null; status: string | null; type: string | null; created_at: string | null; description: string | null; client_id: string | null; elevator_id: string | null }>);
           setAnalyticsClients((clientesResult.data || []) as Array<{ id: string; name: string; client_type: string | null; document: string | null }>);
-          setAnalyticsElevators((configuracoesElevadoresResult.data || []) as Array<{ id: string; client_id: string; identification: string; elevator_type: string | null; manufacturer: string | null; model: string | null; serial_number: string | null; status: string | null }>);
+          setAnalyticsElevators((elevadoresResult.data || []) as Array<{ id: string; client_id: string; identification: string; elevator_type: string | null; manufacturer: string | null; model: string | null; serial_number: string | null; status: string | null }>);
           setMetrics({
             elevators: elevadoresResult.count || 0,
             openCalls,
