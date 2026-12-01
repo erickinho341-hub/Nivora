@@ -23,7 +23,8 @@ import {
   ChevronRight,
   ArrowLeft,
   Settings2,
-  History
+  History,
+  MessageCircle
 } from "lucide-react";
 
 interface Cliente {
@@ -307,6 +308,28 @@ export default function Clientes() {
     } finally {
       setSalvando(false);
     }
+  }
+
+  function compartilharInstrucoesWhatsApp(cliente: Cliente) {
+    const telefone = (cliente.phone || "").replace(/\\D/g, "");
+    const mensagem = [
+      `Olá, ${cliente.name}!`,
+      "",
+      "Seu acesso ao NIVORA CLIENT está disponível.",
+      "Acesse: https://erickinho341-hub.github.io/Nivora/",
+      "",
+      "Como começar:",
+      "1. Entre com o e-mail informado no cadastro.",
+      "2. Siga as instruções recebidas para definir sua senha, se solicitado.",
+      "3. No portal, consulte os elevadores vinculados, chamados e histórico disponibilizado pela empresa de manutenção.",
+      "4. Para dúvidas sobre informações técnicas ou atendimento, fale diretamente com a empresa responsável.",
+      "",
+      "Este portal é destinado à consulta e ao acompanhamento. Não substitui canais de emergência nem a assistência técnica."
+    ].join("\\n");
+    const destino = telefone
+      ? `https://wa.me/${telefone}?text=${encodeURIComponent(mensagem)}`
+      : `https://wa.me/?text=${encodeURIComponent(mensagem)}`;
+    window.open(destino, "_blank", "noopener,noreferrer");
   }
 
   async function criarAcesso(cliente: Cliente) {
@@ -895,6 +918,14 @@ export default function Clientes() {
                       <CircleCheck size={17} />
                       Acesso vinculado ao portal
                     </div>
+                    <button
+                      type="button"
+                      style={{ ...botaoSecundario, width: "100%" }}
+                      onClick={() => compartilharInstrucoesWhatsApp(cliente)}
+                    >
+                      <MessageCircle size={16} color="#4ade80" />
+                      Enviar instruções pelo WhatsApp
+                    </button>
                   ) : (
                     <>
                       <div style={{
