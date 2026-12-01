@@ -4,11 +4,13 @@ import {
   Wrench,
   CalendarDays,
   ClipboardList,
-  ChevronRight
+  ChevronRight,
+  Users
 } from "lucide-react";
 
 import Planejamento from "./Planejamento";
-import OrdensServico from "./OrdensServico";\nimport Tecnicos from "./Tecnicos";
+import OrdensServico from "./OrdensServico";
+import Tecnicos from "./Tecnicos";
 
 type Aba = "planejamento" | "ordens" | "tecnicos";
 
