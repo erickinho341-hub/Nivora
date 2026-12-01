@@ -20,7 +20,10 @@ import {
   AlertCircle,
   CheckCircle2,
   UserRound,
-  ChevronRight
+  ChevronRight,
+  ArrowLeft,
+  Settings2,
+  History
 } from "lucide-react";
 
 interface Cliente {
@@ -32,6 +35,16 @@ interface Cliente {
   email: string | null;
   address: string | null;
   user_id: string | null;
+}
+
+interface ElevadorCliente {
+  id: string; client_id: string; identification: string;
+  elevator_type: string | null; manufacturer: string | null;
+  model: string | null; serial_number: string | null; status: string | null;
+}
+interface OrdemCliente {
+  id: string; client_id: string | null; elevator_id: string | null;
+  title: string | null; type: string | null; status: string | null; created_at: string | null;
 }
 
 function normalizar(valor: string) {
@@ -118,6 +131,9 @@ const tituloSecao = {
 export default function Clientes() {
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [companyId, setCompanyId] = useState<string | null>(null);
+  const [elevadores, setElevadores] = useState<ElevadorCliente[]>([]);
+  const [ordens, setOrdens] = useState<OrdemCliente[]>([]);
+  const [clienteSelecionado, setClienteSelecionado] = useState<string | null>(null);
 
   const [nome, setNome] = useState("");
   const [tipo, setTipo] = useState("Condomínio");
@@ -159,6 +175,10 @@ export default function Clientes() {
     });
   }, [clientes, pesquisa]);
 
+  const clienteDetalhe = clientes.find(cliente => cliente.id === clienteSelecionado) || null;
+  const elevadoresDoCliente = elevadores.filter(item => item.client_id === clienteSelecionado);
+  const ordensDoCliente = ordens.filter(item => item.client_id === clienteSelecionado || elevadoresDoCliente.some(elevador => elevador.id === item.elevator_id)).slice(0, 8);
+
   const totalComAcesso = clientes.filter(cliente => cliente.user_id).length;
   const totalSemAcesso = clientes.length - totalComAcesso;
 
@@ -198,17 +218,28 @@ export default function Clientes() {
 
       setCompanyId(vinculo.company_id);
 
-      const { data, error } = await database
-        .from("clients")
-        .select(
-          "id, name, client_type, document, phone, email, address, user_id"
-        )
-        .eq("company_id", vinculo.company_id)
-        .order("created_at", { ascending: false });
+      const [clientesResult, elevadoresResult, ordensResult] = await Promise.all([
+        database.from("clients")
+          .select("id, name, client_type, document, phone, email, address, user_id")
+          .eq("company_id", vinculo.company_id)
+          .order("created_at", { ascending: false }),
+        database.from("elevators")
+          .select("id, client_id, identification, elevator_type, manufacturer, model, serial_number, status")
+          .eq("company_id", vinculo.company_id)
+          .order("identification"),
+        database.from("maintenance_orders")
+          .select("id, client_id, elevator_id, title, type, status, created_at")
+          .eq("company_id", vinculo.company_id)
+          .order("created_at", { ascending: false })
+      ]);
 
-      if (error) throw error;
+      if (clientesResult.error) throw clientesResult.error;
+      if (elevadoresResult.error) throw elevadoresResult.error;
+      if (ordensResult.error) throw ordensResult.error;
 
-      setClientes((data || []) as Cliente[]);
+      setClientes((clientesResult.data || []) as Cliente[]);
+      setElevadores((elevadoresResult.data || []) as ElevadorCliente[]);
+      setOrdens((ordensResult.data || []) as OrdemCliente[]);
     } catch (error) {
       setErro(
         error instanceof Error
@@ -464,6 +495,56 @@ export default function Clientes() {
           </div>
         </div>
       </div>
+
+      {clienteDetalhe && (
+        <section style={{ ...cardStyle, borderColor: "rgba(53,213,232,.3)", background: "linear-gradient(135deg,#102b47,#0b1d32)", marginBottom: 18 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+            <button type="button" style={botaoSecundario} onClick={() => setClienteSelecionado(null)}><ArrowLeft size={15} /> Voltar à carteira</button>
+            <span style={{ color: tema.ciano, fontSize: 10, fontWeight: 800, letterSpacing: 1.2 }}>FICHA DO CLIENTE</span>
+          </div>
+          <h2 style={{ margin: "18px 0 5px", fontSize: 24, color: tema.texto }}>{clienteDetalhe.name}</h2>
+          <p style={{ margin: 0, color: tema.secundario, fontSize: 12 }}>{clienteDetalhe.client_type} · {clienteDetalhe.document || "Documento não informado"}</p>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10, marginTop: 18 }}>
+            {[
+              { label: "Elevadores vinculados", value: elevadoresDoCliente.length },
+              { label: "Ordens registradas", value: ordensDoCliente.length },
+              { label: "Acesso ao portal", value: clienteDetalhe.user_id ? "Ativo" : "Não ativado" }
+            ].map(item => <div key={item.label} style={{ padding: 14, borderRadius: 12, background: "rgba(4,15,28,.42)", border: "1px solid rgba(148,180,215,.12)" }}><div style={{ color: tema.secundario, fontSize: 10 }}>{item.label}</div><strong style={{ display: "block", marginTop: 7, color: tema.texto, fontSize: 22 }}>{item.value}</strong></div>)}
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 12, marginTop: 17 }}>
+            <div style={{ padding: 15, borderRadius: 12, background: "rgba(4,15,28,.3)" }}>
+              <h4 style={{ margin: "0 0 10px", color: tema.texto, display: "flex", gap: 8, alignItems: "center" }}><UserRound size={16} color={tema.ciano}/> Contato</h4>
+              <p style={{ margin: "6px 0", color: "#c4d4e5", fontSize: 12 }}>{clienteDetalhe.phone || "Telefone não informado"}</p>
+              <p style={{ margin: "6px 0", color: "#c4d4e5", fontSize: 12, overflowWrap: "anywhere" }}>{clienteDetalhe.email || "E-mail não informado"}</p>
+              <p style={{ margin: "6px 0", color: "#c4d4e5", fontSize: 12 }}>{clienteDetalhe.address || "Endereço não informado"}</p>
+            </div>
+            <div style={{ padding: 15, borderRadius: 12, background: "rgba(4,15,28,.3)" }}>
+              <h4 style={{ margin: "0 0 10px", color: tema.texto, display: "flex", gap: 8, alignItems: "center" }}><Settings2 size={16} color={tema.ciano}/> Cadastro e acesso</h4>
+              <p style={{ margin: "6px 0", color: "#c4d4e5", fontSize: 12 }}>Tipo: {clienteDetalhe.client_type}</p>
+              <p style={{ margin: "6px 0", color: "#c4d4e5", fontSize: 12 }}>Documento: {clienteDetalhe.document || "Não informado"}</p>
+              <p style={{ margin: "6px 0", color: "#c4d4e5", fontSize: 12 }}>Portal: {clienteDetalhe.user_id ? "Conta vinculada" : "Sem conta vinculada"}</p>
+            </div>
+          </div>
+          <div style={{ marginTop: 20 }}>
+            <h3 style={{ ...tituloSecao, fontSize: 15 }}><Building2 size={17} color={tema.ciano}/> Equipamentos do cliente</h3>
+            {elevadoresDoCliente.length === 0 ? <p style={{ color: tema.secundario, fontSize: 12 }}>Nenhum elevador vinculado a este cliente.</p> : elevadoresDoCliente.map(elevador => (
+              <article key={elevador.id} style={{ padding: 14, borderRadius: 12, background: "rgba(4,15,28,.35)", border: "1px solid rgba(148,180,215,.13)", marginTop: 9 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}><strong style={{ color: tema.texto, fontSize: 13 }}>{elevador.identification}</strong><span style={{ color: tema.ciano, fontSize: 10 }}>{elevador.status || "Situação não informada"}</span></div>
+                <p style={{ margin: "8px 0 0", color: "#c4d4e5", fontSize: 11 }}>{[elevador.manufacturer, elevador.model].filter(Boolean).join(" ") || "Fabricante/modelo não informado"} · Tipo: {elevador.elevator_type || "Não informado"} · Série: {elevador.serial_number || "Não informada"}</p>
+              </article>
+            ))}
+          </div>
+          <div style={{ marginTop: 20 }}>
+            <h3 style={{ ...tituloSecao, fontSize: 15 }}><History size={17} color={tema.ciano}/> Histórico recente de serviços</h3>
+            {ordensDoCliente.length === 0 ? <p style={{ color: tema.secundario, fontSize: 12 }}>Ainda não há ordens de serviço vinculadas a este cliente.</p> : ordensDoCliente.map(ordem => (
+              <div key={ordem.id} style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", padding: "11px 0", borderBottom: "1px solid rgba(148,180,215,.1)" }}>
+                <div><strong style={{ color: tema.texto, fontSize: 12 }}>{ordem.title || "Ordem de serviço"}</strong><div style={{ color: tema.secundario, fontSize: 10, marginTop: 4 }}>{ordem.created_at ? new Date(ordem.created_at).toLocaleDateString("pt-BR") : "Data não informada"} · {ordem.type || "Tipo não informado"}</div></div>
+                <span style={{ color: tema.ciano, fontSize: 10 }}>{ordem.status || "Situação não informada"}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <div style={cardStyle}>
         <div style={{
@@ -795,8 +876,13 @@ export default function Clientes() {
                 <div style={{
                   marginTop: 16,
                   paddingTop: 13,
-                  borderTop: `1px solid ${tema.borda}`
+                  borderTop: `1px solid ${tema.borda}`,
+                  display: "grid",
+                  gap: 9
                 }}>
+                  <button type="button" style={{ ...botaoSecundario, width: "100%" }} onClick={() => setClienteSelecionado(cliente.id)}>
+                    <FileText size={15} /> Abrir ficha completa <ChevronRight size={15} />
+                  </button>
                   {cliente.user_id ? (
                     <div style={{
                       display: "flex",
