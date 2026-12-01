@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 import type { Session } from "@supabase/supabase-js";
 import {
-  Bell, BookOpen, CalendarDays, CircleCheck, Clock, RefreshCw, UserRound,
+  Bell, BookOpen, CalendarDays, CircleCheck, Clock, UserRound,
   Wrench, ClipboardList, Play, Send, LogOut, Activity,
   CheckCircle2, AlertCircle, ChevronRight, Wifi
 } from "lucide-react";
