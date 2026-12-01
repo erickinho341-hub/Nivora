@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 
 import { database } from "../lib/database";
+import PerfilUsuario from "./PerfilUsuario";
 
 type Cliente = {
   id: string;
@@ -93,6 +94,7 @@ export default function PainelCliente({
 
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
+  const [mostrarPerfil, setMostrarPerfil] = useState(false);
 
   const carregarDados = useCallback(async () => {
     const db = database;
@@ -230,6 +232,7 @@ export default function PainelCliente({
 
   return (
     <main className="app">
+      {mostrarPerfil && <PerfilUsuario session={session} role="client" onClose={() => setMostrarPerfil(false)} />}
       <section
         className="content"
         style={{ width: "100%", paddingBottom: 40 }}
@@ -246,6 +249,7 @@ export default function PainelCliente({
             <div>
               <strong>{cliente?.name || "Cliente"}</strong>
               <small>{session.user.email}</small>
+              <button type="button" onClick={() => setMostrarPerfil(true)} style={{marginTop:6,padding:"6px 9px",border:"1px solid #29445f",borderRadius:7,background:"#10243a",color:"#b9d9ee",fontSize:11}}>Editar perfil</button>
             </div>
 
             <button
