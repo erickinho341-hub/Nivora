@@ -12,6 +12,8 @@ import PainelTecnico from "./pages/PainelTecnico";
 import PainelCliente from "./pages/PainelCliente";
 import AlertasGestao from "./pages/AlertasGestao";
 import BibliotecaTecnica from "./pages/BibliotecaTecnica";
+import PerfilUsuario from "./pages/PerfilUsuario";
+import IdentidadeEmpresa from "./pages/IdentidadeEmpresa";
 
 import { database, testarConexao } from "./lib/database";
 
@@ -38,7 +40,9 @@ import {
   CalendarDays,
   ClipboardCheck,
   Package,
-  RefreshCw
+  RefreshCw,
+  UserRound,
+  ArrowLeft
 } from "lucide-react";
 
 const modules = [
@@ -532,6 +536,7 @@ export default function App() {
   const [modoDefinirSenha] = useState(conviteNaUrl);
   const [testando, setTestando] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mostrarPerfil, setMostrarPerfil] = useState(false);
 
   const [metrics, setMetrics] = useState<DashboardMetrics>(emptyMetrics);
   const [loadingMetrics, setLoadingMetrics] = useState(false);
@@ -1248,6 +1253,7 @@ export default function App() {
               <div>
                 <span className="nv-eyebrow">{activeModule === "dashboard" ? "CENTRO DE CONTROLE" : "PLATAFORMA NIVORA"}</span>
                 <h2>{activeModule === "dashboard" ? "NIVORA GESTÃO" : selected ? selected.name : "NIVORA"}</h2>
+                {activeModule !== "dashboard" && <button type="button" className="nv-logout" style={{marginTop:5,padding:"6px 9px"}} onClick={() => abrirModulo("dashboard")}><ArrowLeft size={14}/> Voltar à gestão</button>}
               </div>
             </div>
 
@@ -1269,6 +1275,8 @@ export default function App() {
                         : "Usuário"}
                 </small>
               </div>
+
+              <button type="button" className="nv-logout" onClick={() => setMostrarPerfil(true)} title="Editar meu perfil"><UserRound size={15}/> Perfil</button>
 
               <button
                 className="nv-logout"
@@ -1571,7 +1579,8 @@ export default function App() {
                   Organize a rotina, acompanhe os registros e mantenha o histórico técnico
                   de cada equipamento sob controle.
                 </p>
-                <div className="nv-welcome-user">
+                {isGestor && companyId && <div style={{marginTop:16}}><IdentidadeEmpresa companyId={companyId}/></div>}
+              <div className="nv-welcome-user">
                   <Activity size={14} />
                   Bem-vindo(a), {primeiroNome}
                 </div>
@@ -1657,6 +1666,8 @@ export default function App() {
               <span className="nv-eyebrow">MÓDULO EM DESENVOLVIMENTO</span>
             </div>
           )}
+
+          {mostrarPerfil && session && <PerfilUsuario session={session} role={isPlatformAdmin && !companyRole ? "platform_admin" : (companyRole || "client")} companyId={companyId} onClose={() => setMostrarPerfil(false)} />}
 
           <footer className="nv-footer">
             NIVORA © 2026 — A memória técnica de cada elevador.
