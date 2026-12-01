@@ -8,9 +8,9 @@ import {
 } from "lucide-react";
 
 import Planejamento from "./Planejamento";
-import OrdensServico from "./OrdensServico";
+import OrdensServico from "./OrdensServico";\nimport Tecnicos from "./Tecnicos";
 
-type Aba = "planejamento" | "ordens";
+type Aba = "planejamento" | "ordens" | "tecnicos";
 
 const estilos = `
 .nv-tech {
@@ -70,7 +70,7 @@ const estilos = `
 
 .nv-tech-tabs {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
   margin-top: 22px;
 }
@@ -297,7 +297,7 @@ export default function Tech() {
             <div>
               <h3>NIVORA TECH</h3>
               <p>
-                Planejamento de manutenções e acompanhamento das ordens de serviço.
+                Cadastro da equipe, planejamento de manutenções e acompanhamento das ordens de serviço.
               </p>
             </div>
           </div>
@@ -322,13 +322,23 @@ export default function Tech() {
               Ordens de serviço
               {aba === "ordens" && <ChevronRight size={15} />}
             </button>
+
+            <button
+              type="button"
+              className={`nv-tech-tab ${aba === "tecnicos" ? "active" : ""}`}
+              onClick={() => setAba("tecnicos")}
+            >
+              <Users size={18} />
+              Técnicos cadastrados
+              {aba === "tecnicos" && <ChevronRight size={15} />}
+            </button>
           </div>
         </section>
 
         <div className="nv-tech-content">
           {aba === "planejamento" && <Planejamento />}
 
-          {aba === "ordens" && <OrdensServico />}
+          {aba === "ordens" && <OrdensServico />}\n\n          {aba === "tecnicos" && <Tecnicos /> }
         </div>
       </div>
     </>
