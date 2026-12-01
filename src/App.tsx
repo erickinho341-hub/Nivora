@@ -1153,8 +1153,8 @@ export default function App() {
               </button>
 
               <div>
-                <span className="nv-eyebrow">PLATAFORMA DE GESTÃO</span>
-                <h2>{selected ? selected.name : "Visão geral"}</h2>
+                <span className="nv-eyebrow">{activeModule === "dashboard" ? "CENTRO DE CONTROLE" : "PLATAFORMA NIVORA"}</span>
+                <h2>{activeModule === "dashboard" ? "NIVORA GESTÃO" : selected ? selected.name : "NIVORA"}</h2>
               </div>
             </div>
 
