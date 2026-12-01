@@ -473,6 +473,40 @@ const estilos = `
 @media(max-width:520px) {.nv-chart-drill {grid-template-columns:95px 1fr 25px 12px}}
 @media(max-width:560px) {.nv-drill-item-main {align-items:flex-start;flex-direction:column;gap:4px}.nv-drill-close {font-size:0}.nv-drill-close svg {width:16px;height:16px}}
 
+.nv-donut-card {min-height:300px}
+.nv-donut-layout {display:grid;grid-template-columns: minmax(135px, .85fr) minmax(0,1.15fr);align-items:center;gap:18px;padding:8px 0 2px}
+.nv-donut-wrap {width:100%;max-width:190px;aspect-ratio:1;position:relative;margin:auto}
+.nv-donut-wrap svg {width:100%;height:100%;overflow:visible}
+.nv-donut-segment {transition:stroke-dasharray .25s ease,stroke-dashoffset .25s ease;cursor:pointer}
+.nv-donut-center {position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
+.nv-donut-center strong {font:800 27px 'Manrope',sans-serif;color:#f1f8ff}
+.nv-donut-center span {font-size:9px;color:#819bb5;letter-spacing:.7px;text-transform:uppercase}
+.nv-donut-legend {display:grid;gap:4px;min-width:0}
+.nv-legend-row {display:grid;grid-template-columns:9px minmax(0,1fr) auto 13px;align-items:center;gap:8px;width:100%;padding:8px 7px;border:1px solid transparent;border-radius:8px;background:transparent;color:#b9cde0;text-align:left;cursor:pointer;transition:.18s}
+.nv-legend-row:hover {background:rgba(54,160,211,.1);border-color:rgba(75,185,231,.2)}
+.nv-legend-dot {width:8px;height:8px;border-radius:50%}
+.nv-legend-label {font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nv-legend-row strong {font-size:11px;color:#f0f7ff;font-variant-numeric:tabular-nums}
+.nv-legend-row svg {color:#56c9f2;opacity:.7}
+.nv-analytics-search {display:flex;align-items:center;gap:9px;margin:8px 0 13px;padding:10px 12px;border:1px solid rgba(117,163,204,.2);border-radius:10px;background:#091a2b;color:#75b8d7}
+.nv-analytics-search input {flex:1;min-width:0;border:0;outline:0;background:transparent;color:#e8f4ff;font:500 11px 'DM Sans',sans-serif}
+.nv-analytics-search input::placeholder {color:#68839e}
+.nv-analytics-search span {font-size:9px;color:#7792ad;white-space:nowrap}
+.nv-compact-record {padding:0;overflow:hidden}
+.nv-compact-record-button {display:grid;grid-template-columns:minmax(0,1fr) auto auto 16px;align-items:center;gap:12px;width:100%;padding:12px 13px;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer}
+.nv-compact-record-button:hover {background:rgba(47,145,196,.08)}
+.nv-compact-record-title {display:grid;gap:4px;min-width:0}
+.nv-compact-record-title strong {font-size:11px;color:#e5f3ff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nv-compact-record-title small {font-size:9px;color:#819bb5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nv-compact-date {font-size:9px;color:#819bb5;white-space:nowrap}
+.nv-compact-record-button>svg {color:#68cbed;transition:transform .18s}
+.nv-compact-record-button>svg.nv-chevron-open {transform:rotate(90deg)}
+.nv-compact-details {display:grid;gap:7px;padding:0 13px 13px 13px;color:#91abc3;font-size:10px;line-height:1.5}
+.nv-compact-details b {color:#c7dced}
+.nv-compact-details p {margin:0;padding-top:5px;border-top:1px solid rgba(117,163,204,.12)}
+@media(max-width:760px) {.nv-donut-layout {grid-template-columns: minmax(110px,.8fr) minmax(0,1.2fr);gap:8px}.nv-donut-wrap {max-width:155px}.nv-compact-record-button {grid-template-columns:minmax(0,1fr) auto 14px}.nv-compact-date {display:none}}
+@media(max-width:480px) {.nv-donut-layout {grid-template-columns:1fr}.nv-donut-wrap {max-width:160px}.nv-donut-legend {grid-template-columns:repeat(2,minmax(0,1fr))}.nv-legend-row {gap:5px;padding:7px 4px}.nv-legend-label {font-size:9px}}
+
 `;
 
 export default function App() {
@@ -1315,10 +1349,10 @@ export default function App() {
 
               <div className="nv-analytics-grid">
                 {[
-                  { title: "Ordens por situação", kicker: "ACOMPANHAMENTO", rows: orderStatusSummary, total: orderStatusSummary.reduce((sum, row) => sum + row.count, 0), description: "Volume de ordens conforme a etapa atual do atendimento." },
-                  { title: "Ordens por tipo", kicker: "PERFIL DA OPERAÇÃO", rows: orderTypeSummary, total: orderTypeSummary.reduce((sum, row) => sum + row.count, 0), description: "Distribuição dos serviços cadastrados na empresa." }
+                  { title: "Ordens por situação", kicker: "ACOMPANHAMENTO", rows: orderStatusSummary, total: orderStatusSummary.reduce((sum, row) => sum + row.count, 0), description: "Selecione uma categoria para consultar os registros." , kind: "status" as const },
+                  { title: "Ordens por tipo", kicker: "PERFIL DA OPERAÇÃO", rows: orderTypeSummary, total: orderTypeSummary.reduce((sum, row) => sum + row.count, 0), description: "Veja como os serviços estão distribuídos." , kind: "type" as const }
                 ].map(chart => (
-                  <section className="nv-analytics-chart" key={chart.title}>
+                  <section className="nv-analytics-chart nv-donut-card" key={chart.title}>
                     <div className="nv-chart-heading">
                       <div>
                         <span className="nv-chart-kicker">{chart.kicker}</span>
@@ -1330,35 +1364,52 @@ export default function App() {
                     {chart.rows.length === 0 ? (
                       <div className="nv-analytics-empty">Ainda não há registros para apresentar.</div>
                     ) : (
-                      chart.rows.map(item => {
-                        const percent = chart.total > 0 ? (item.count / chart.total) * 100 : 0;
-                        return (
-                          <button
-                            type="button"
-                            className="nv-status-row nv-chart-drill"
-                            key={item.label}
-                            onClick={() => setAnalyticsFilter({
-                              kind: chart.title === "Ordens por situação" ? "status" : "type",
-                              value: chart.title === "Ordens por situação"
-                                ? Object.keys({ pending: 1, scheduled: 1, in_progress: 1, completed: 1, cancelled: 1, awaiting_approval: 1 }).find(key => ({
-                                    pending: "Pendente", scheduled: "Agendada", in_progress: "Em andamento",
-                                    completed: "Concluída", cancelled: "Cancelada",
-                                    awaiting_approval: "Aguardando aprovação"
-                                  }[key] === item.label)) || item.label.toLowerCase().replace(/ /g, "_")
-                                : ({ "Corretiva": "corrective", "Preventiva": "preventive", "Troca de peças": "part_replacement", "Inspeção": "inspection", "Outros": "other" } as Record<string, string>)[item.label] || item.label.toLowerCase().replace(/ /g, "_"),
-                              label: item.label
-                            })}
-                            aria-label={`Ver ${item.count} ordens: ${item.label}`}
-                          >
-                            <span className="nv-status-name">{item.label}</span>
-                            <span className="nv-status-track">
-                              <span className="nv-status-fill" style={{ width: `${percent}%`, background: item.color }} />
-                            </span>
-                            <span className="nv-status-count">{item.count}</span>
-                            <ChevronRight size={14} className="nv-drill-arrow" />
-                          </button>
-                        );
-                      })
+                      <div className="nv-donut-layout">
+                        <div className="nv-donut-wrap" aria-label={`${chart.total} registros`}>
+                          <svg viewBox="0 0 140 140" role="img" aria-label={chart.title}>
+                            <circle cx="70" cy="70" r="52" fill="none" stroke="#1a3046" strokeWidth="15" />
+                            {(() => {
+                              const circumference = 2 * Math.PI * 52;
+                              let offset = 0;
+                              return chart.rows.map(item => {
+                                const length = chart.total ? (item.count / chart.total) * circumference : 0;
+                                const circle = (
+                                  <circle key={item.label} cx="70" cy="70" r="52" fill="none"
+                                    stroke={item.color} strokeWidth="15" strokeLinecap="butt"
+                                    strokeDasharray={`${length} ${circumference - length}`}
+                                    strokeDashoffset={-offset}
+                                    transform="rotate(-90 70 70)"
+                                    className="nv-donut-segment"
+                                  />
+                                );
+                                offset += length;
+                                return circle;
+                              });
+                            })()}
+                          </svg>
+                          <div className="nv-donut-center">
+                            <strong>{chart.total}</strong>
+                            <span>registros</span>
+                          </div>
+                        </div>
+                        <div className="nv-donut-legend">
+                          {chart.rows.map(item => (
+                            <button type="button" className="nv-legend-row" key={item.label}
+                              onClick={() => setAnalyticsFilter({
+                                kind: chart.kind,
+                                value: chart.kind === "status"
+                                  ? ({ "Pendente": "pending", "Agendada": "scheduled", "Em andamento": "in_progress", "Concluída": "completed", "Cancelada": "cancelled", "Aguardando aprovação": "awaiting_approval" } as Record<string, string>)[item.label] || item.label.toLowerCase().replace(/ /g, "_")
+                                  : ({ "Corretiva": "corrective", "Preventiva": "preventive", "Troca de peças": "part_replacement", "Inspeção": "inspection", "Outros": "other" } as Record<string, string>)[item.label] || item.label.toLowerCase().replace(/ /g, "_"),
+                                label: item.label
+                              })}>
+                              <span className="nv-legend-dot" style={{ background: item.color }} />
+                              <span className="nv-legend-label">{item.label}</span>
+                              <strong>{item.count}</strong>
+                              <ChevronRight size={13} />
+                            </button>
+                          ))}
+                        </div>
+                      </div>
                     )}
                   </section>
                 ))}
@@ -1418,29 +1469,55 @@ export default function App() {
                       const date = new Date(order.created_at);
                       return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") === analyticsFilter.value;
                     });
-                    return filtered.length ? (
-                      <div className="nv-drill-list">
-                        {filtered.map(order => {
-                          const cliente = analyticsClients.find(item => item.id === order.client_id);
-                          const elevador = analyticsElevators.find(item => item.id === order.elevator_id);
-                          const configuracao = elevador
-                            ? [elevador.manufacturer, elevador.model].filter(Boolean).join(" ")
-                            : "";
-                          return (
-                            <article className="nv-drill-item" key={order.id}>
-                              <div className="nv-drill-item-main">
-                                <strong>{order.title || "Ordem de serviço"}</strong>
-                                <span>{order.created_at ? new Date(order.created_at).toLocaleDateString("pt-BR") : "Data não informada"}</span>
-                              </div>
-                              <span className="nv-drill-status">{String(order.status || "pending").replace(/_/g, " ")}</span>
-                              {cliente && <p><strong>Cliente:</strong> {cliente.name}{cliente.client_type ? " · " + cliente.client_type : ""}</p>}
-                              {elevador && <p><strong>Elevador:</strong> {elevador.identification} · {configuracao || "Fabricante/modelo não informado"} · Série: {elevador.serial_number || "não informada"} · Tipo: {elevador.elevator_type || "não informado"} · Situação: {elevador.status || "não informada"}</p>}
-                              {order.description && <p>{order.description}</p>}
-                            </article>
-                          );
-                        })}
-                      </div>
-                    ) : <div className="nv-analytics-empty">Não há ordens nesse recorte.</div>;
+                    const normalizedSearch = analyticsSearch.trim().toLocaleLowerCase("pt-BR");
+                    const searchable = filtered.filter(order => {
+                      const cliente = analyticsClients.find(item => item.id === order.client_id);
+                      const elevador = analyticsElevators.find(item => item.id === order.elevator_id);
+                      return [order.title, order.status, order.type, order.description, cliente?.name,
+                        elevador?.identification, elevador?.manufacturer, elevador?.model, elevador?.serial_number]
+                        .filter(Boolean).join(" ").toLocaleLowerCase("pt-BR").includes(normalizedSearch);
+                    });
+                    return (
+                      <>
+                        <label className="nv-analytics-search">
+                          <Users size={15} />
+                          <input value={analyticsSearch} onChange={event => setAnalyticsSearch(event.target.value)}
+                            placeholder="Pesquisar cliente, elevador, ordem ou situação..." />
+                          <span>{searchable.length} de {filtered.length}</span>
+                        </label>
+                        {searchable.length ? (
+                          <div className="nv-drill-list">
+                            {searchable.map(order => {
+                              const cliente = analyticsClients.find(item => item.id === order.client_id);
+                              const elevador = analyticsElevators.find(item => item.id === order.elevator_id);
+                              const expanded = analyticsExpandedOrder === order.id;
+                              return (
+                                <article className={`nv-drill-item nv-compact-record ${expanded ? "expanded" : ""}`} key={order.id}>
+                                  <button type="button" className="nv-compact-record-button"
+                                    onClick={() => setAnalyticsExpandedOrder(expanded ? null : order.id)}>
+                                    <span className="nv-compact-record-title">
+                                      <strong>{order.title || "Ordem de serviço"}</strong>
+                                      <small>{cliente?.name || "Cliente não vinculado"} · {elevador?.identification || "Elevador não vinculado"}</small>
+                                    </span>
+                                    <span className="nv-drill-status">{String(order.status || "pending").replace(/_/g, " ")}</span>
+                                    <span className="nv-compact-date">{order.created_at ? new Date(order.created_at).toLocaleDateString("pt-BR") : "—"}</span>
+                                    <ChevronRight size={15} className={expanded ? "nv-chevron-open" : ""} />
+                                  </button>
+                                  {expanded && (
+                                    <div className="nv-compact-details">
+                                      <span><b>Tipo:</b> {String(order.type || "Não informado").replace(/_/g, " ")}</span>
+                                      <span><b>Cliente:</b> {cliente?.name || "Não vinculado"}{cliente?.client_type ? " · " + cliente.client_type : ""}</span>
+                                      <span><b>Elevador:</b> {elevador ? [elevador.identification, elevador.manufacturer, elevador.model, elevador.serial_number ? "Série " + elevador.serial_number : ""].filter(Boolean).join(" · ") : "Não vinculado"}</span>
+                                      {order.description && <p>{order.description}</p>}
+                                    </div>
+                                  )}
+                                </article>
+                              );
+                            })}
+                          </div>
+                        ) : <div className="nv-analytics-empty">Nenhum registro encontrado para essa pesquisa.</div>}
+                      </>
+                    );
                   })()}
                 </section>
               )}
