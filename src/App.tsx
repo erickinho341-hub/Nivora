@@ -280,6 +280,36 @@ const estilos = `
   .nv-metric-value {font-size:23px}
   .nv-metric-label {font-size:10px}
 }
+/* Navegação horizontal no desktop */
+@media(min-width:761px) {
+  .nv-app {display:block}
+  .nv-sidebar {
+    width:100%;min-width:0;min-height:0;height:auto;
+    padding:13px clamp(16px,3vw,38px);
+    flex-direction:row;flex-wrap:wrap;align-items:center;
+    gap:5px 9px;border-right:0;border-bottom:1px solid rgba(123,169,218,.16);
+  }
+  .nv-brand {
+    padding:0 20px 0 0;margin:0 7px 0 0;
+    border:0;border-right:1px solid rgba(123,169,218,.18);
+  }
+  .nv-brand-symbol {width:34px;height:34px;border-radius:10px}
+  .nv-brand h1 {font-size:22px}
+  .nv-brand p {display:none}
+  .nv-menu-label,.nv-sidebar-bottom {display:none}
+  .nv-nav {
+    width:auto;flex:0 0 auto;white-space:nowrap;
+    padding:11px 12px;margin:0;gap:8px;font-size:11px;
+  }
+  .nv-nav.active {box-shadow:inset 0 -2px #35c5f4}
+  .nv-main {padding:0 clamp(18px,3vw,42px) 28px}
+}
+@media(min-width:761px) and (max-width:1050px) {
+  .nv-sidebar {gap:7px;padding:12px 16px}
+  .nv-brand {width:100%;border:0;padding:0 0 5px}
+  .nv-nav {padding:9px 10px;font-size:10px}
+}
+
 `;
 
 export default function App() {
