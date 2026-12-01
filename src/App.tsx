@@ -213,6 +213,13 @@ const estilos = `
 .nv-quick small {display:block;margin-top:4px;color:#829bb5;font-size:10px}
 .nv-quick-arrow {margin-left:auto;color:#58cafa}
 .nv-module-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
+.nv-management-shortcuts {margin-bottom:8px}
+.nv-management-shortcuts .nv-quick {min-height:75px;padding:16px 18px;background:linear-gradient(120deg,#102943,#0c1e31);box-shadow:0 8px 22px rgba(0,0,0,.1)}
+.nv-management-shortcuts .nv-quick strong {font-size:12px}
+.nv-management-shortcuts .nv-quick small {font-size:10px}
+.nv-quick-heading {margin-top:27px}
+.nv-management-shortcuts .nv-quick:hover {transform:translateY(-2px);border-color:rgba(75,197,242,.45);box-shadow:0 12px 26px rgba(0,0,0,.16)}
+
 .nv-module-card {min-height:205px;padding:21px;border:1px solid rgba(117,163,204,.16);border-radius:15px;background:linear-gradient(145deg,#10243a,#0c1b2d);color:#eaf4ff;text-align:left;cursor:pointer;transition:.2s}
 .nv-module-card:hover {transform:translateY(-3px);border-color:rgba(68,194,244,.5);background:linear-gradient(145deg,#142e49,#10243a)}
 .nv-module-icon {width:43px;height:43px;display:grid;place-items:center;border-radius:12px;margin-bottom:17px}
@@ -1238,9 +1245,30 @@ export default function App() {
                 </div>
               </section>
 
+              <div className="nv-section-heading nv-quick-heading">
+                <h3>Acesso rápido</h3>
+                <span>Atalhos para as rotinas principais</span>
+              </div>
+              <div className="nv-quick-grid nv-management-shortcuts">
+                <button className="nv-quick" onClick={abrirClientes}>
+                  <span className="nv-quick-icon"><Users size={19} /></span>
+                  <span><strong>Clientes</strong><small>Cadastros e acessos</small></span>
+                  <ArrowRight className="nv-quick-arrow" size={16} />
+                </button>
+                <button className="nv-quick" onClick={abrirElevadores}>
+                  <span className="nv-quick-icon"><Building2 size={19} /></span>
+                  <span><strong>Elevadores</strong><small>Equipamentos e histórico</small></span>
+                  <ArrowRight className="nv-quick-arrow" size={16} />
+                </button>
+                <button className="nv-quick" onClick={() => abrirModulo("tech")}>
+                  <span className="nv-quick-icon"><Wrench size={19} /></span>
+                  <span><strong>Equipe técnica</strong><small>Técnicos e planejamento</small></span>
+                  <ArrowRight className="nv-quick-arrow" size={16} />
+                </button>
+              </div>
               <div className="nv-section-heading">
-                <h3>Áreas de gestão</h3>
-                <span>Escolha um módulo para começar</span>
+                <h3>Áreas da plataforma</h3>
+                <span>Explore os módulos NIVORA</span>
               </div>
 
               <div className="nv-module-grid">
