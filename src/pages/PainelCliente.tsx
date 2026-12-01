@@ -17,7 +17,8 @@ import {
   ClipboardList,
   History,
   ChevronRight,
-  MapPin
+  MapPin,
+  BrainCircuit
 } from "lucide-react";
 
 import { database } from "../lib/database";
