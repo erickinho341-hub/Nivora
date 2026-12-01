@@ -184,7 +184,11 @@ const estilos = `
 .nv-metric-value {margin:16px 0 5px;color:#f1f8ff;font:800 27px 'Manrope',sans-serif}
 .nv-metric-label {color:#b9cde0;font-size:11px;font-weight:700;line-height:1.4}
 .nv-metric-caption {margin-top:5px;color:#718ba5;font-size:9px;line-height:1.4}
-.nv-analytics-chart {padding:20px;border:1px solid rgba(117,163,204,.15);border-radius:15px;background:#0c1c2e;margin-top:16px}
+.nv-analytics-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch}
+.nv-analytics-chart {min-width:0;padding:23px;border:1px solid rgba(117,163,204,.17);border-radius:17px;background:linear-gradient(145deg,#10243a,#0b1a2b);margin-top:16px;box-shadow:0 12px 30px rgba(0,0,0,.12)}
+.nv-chart-heading {display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:9px}
+.nv-chart-kicker {display:block;color:#5ccdf5;font-size:8px;font-weight:800;letter-spacing:1.5px;margin-bottom:6px}
+.nv-chart-total {padding:6px 9px;border:1px solid rgba(94,190,233,.18);border-radius:20px;color:#9fc9e2;font-size:9px;white-space:nowrap}
 .nv-analytics-chart h3 {margin:0 0 6px;color:#e6f2ff;font:700 14px 'Manrope',sans-serif}
 .nv-analytics-chart>p {margin:0 0 18px;color:#829bb5;font-size:10px;line-height:1.5}
 .nv-status-row {display:grid;grid-template-columns:minmax(105px,150px) 1fr 35px;align-items:center;gap:12px;margin:13px 0}
@@ -256,6 +260,7 @@ const estilos = `
 }
 @media(max-width:1100px) {
   .nv-module-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .nv-analytics-grid {grid-template-columns:1fr}
 }
 @media(max-width:760px) {
   .nv-app {display:block}
@@ -1164,36 +1169,39 @@ export default function App() {
                 })}
               </div>
 
-              <section className="nv-analytics-chart">
-                <h3>Ordens de serviço por situação</h3>
-                <p>
-                  Distribuição das ordens registradas nesta empresa, agrupadas
-                  pelo status atual. Os valores representam registros, não uma
-                  comparação de produtividade entre técnicos.
-                </p>
-                {orderStatusSummary.length === 0 ? (
-                  <div className="nv-analytics-empty">
-                    Ainda não há ordens de serviço para apresentar neste gráfico.
-                  </div>
-                ) : (
-                  orderStatusSummary.map(item => {
-                    const total = orderStatusSummary.reduce((sum, row) => sum + row.count, 0);
-                    const percent = total > 0 ? (item.count / total) * 100 : 0;
-                    return (
-                      <div className="nv-status-row" key={item.label}>
-                        <span className="nv-status-name">{item.label}</span>
-                        <div className="nv-status-track">
-                          <div
-                            className="nv-status-fill"
-                            style={{ width: `${percent}%`, background: item.color }}
-                          />
-                        </div>
-                        <span className="nv-status-count">{item.count}</span>
+              <div className="nv-analytics-grid">
+                {[
+                  { title: "Ordens por situação", kicker: "ACOMPANHAMENTO", rows: orderStatusSummary, total: orderStatusSummary.reduce((sum, row) => sum + row.count, 0), description: "Volume de ordens conforme a etapa atual do atendimento." },
+                  { title: "Ordens por tipo", kicker: "PERFIL DA OPERAÇÃO", rows: orderTypeSummary, total: orderTypeSummary.reduce((sum, row) => sum + row.count, 0), description: "Distribuição dos serviços cadastrados na empresa." }
+                ].map(chart => (
+                  <section className="nv-analytics-chart" key={chart.title}>
+                    <div className="nv-chart-heading">
+                      <div>
+                        <span className="nv-chart-kicker">{chart.kicker}</span>
+                        <h3>{chart.title}</h3>
                       </div>
-                    );
-                  })
-                )}
-              </section>
+                      <span className="nv-chart-total">{chart.total} registros</span>
+                    </div>
+                    <p>{chart.description}</p>
+                    {chart.rows.length === 0 ? (
+                      <div className="nv-analytics-empty">Ainda não há registros para apresentar.</div>
+                    ) : (
+                      chart.rows.map(item => {
+                        const percent = chart.total > 0 ? (item.count / chart.total) * 100 : 0;
+                        return (
+                          <div className="nv-status-row" key={item.label}>
+                            <span className="nv-status-name">{item.label}</span>
+                            <div className="nv-status-track">
+                              <div className="nv-status-fill" style={{ width: `${percent}%`, background: item.color }} />
+                            </div>
+                            <span className="nv-status-count">{item.count}</span>
+                          </div>
+                        );
+                      })
+                    )}
+                  </section>
+                ))}
+              </div>
 
               <div className="nv-bottom-grid">
                 <div className="nv-panel">
