@@ -512,7 +512,8 @@ export default function App() {
       activeModule !== "dashboard" && activeModule !== "analytics" ||
       !database
     ) {
-      setMetrics(emptyMetrics);\n    setOrderStatusSummary([]);
+      setMetrics(emptyMetrics);
+      setOrderStatusSummary([]);
       setMetricsError(null);
       setLoadingMetrics(false);
       return;
