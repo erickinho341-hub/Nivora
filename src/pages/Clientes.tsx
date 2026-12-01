@@ -142,6 +142,7 @@ export default function Clientes() {
   const [telefone, setTelefone] = useState("");
   const [email, setEmail] = useState("");
   const [endereco, setEndereco] = useState("");
+  const [editandoClienteId, setEditandoClienteId] = useState<string | null>(null);
 
   const [pesquisa, setPesquisa] = useState("");
   const [mostrarFormulario, setMostrarFormulario] = useState(false);
@@ -274,17 +275,20 @@ export default function Clientes() {
     setMensagem("");
 
     try {
-      const { error } = await database
-        .from("clients")
-        .insert({
-          company_id: companyId,
-          name: nome.trim(),
-          client_type: tipo,
-          document: documento.trim() || null,
-          phone: telefone.trim() || null,
-          email: email.trim() || null,
-          address: endereco.trim() || null
-        });
+      const dadosCliente = {
+        company_id: companyId,
+        name: nome.trim(),
+        client_type: tipo,
+        document: documento.trim() || null,
+        phone: telefone.trim() || null,
+        email: email.trim() || null,
+        address: endereco.trim() || null
+      };
+
+      const resultado = editandoClienteId
+        ? await database.from("clients").update(dadosCliente).eq("id", editandoClienteId).eq("company_id", companyId)
+        : await database.from("clients").insert(dadosCliente);
+      const { error } = resultado;
 
       if (error) throw error;
 
@@ -295,8 +299,9 @@ export default function Clientes() {
       setEmail("");
       setEndereco("");
       setMostrarFormulario(false);
+      setEditandoClienteId(null);
 
-      setMensagem("Cliente cadastrado com sucesso!");
+      setMensagem(editandoClienteId ? "Cadastro do cliente atualizado com sucesso!" : "Cliente cadastrado com sucesso!");
 
       await carregarClientes();
     } catch (error) {
@@ -310,8 +315,24 @@ export default function Clientes() {
     }
   }
 
+  function editarCliente(cliente: Cliente) {
+    setEditandoClienteId(cliente.id);
+    setNome(cliente.name || "");
+    setTipo(cliente.client_type || "Condomínio");
+    setDocumento(cliente.document || "");
+    setTelefone(cliente.phone || "");
+    setEmail(cliente.email || "");
+    setEndereco(cliente.address || "");
+    setMostrarFormulario(true);
+    setClienteSelecionado(null);
+    setErro("");
+    setMensagem("");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   function compartilharInstrucoesWhatsApp(cliente: Cliente) {
-    const telefone = (cliente.phone || "").replace(/\\D/g, "");
+    let telefone = (cliente.phone || "").replace(/\\D/g, "");
+    if (telefone.length === 10 || telefone.length === 11) telefone = `55${telefone}`;
     const mensagem = [
       `Olá, ${cliente.name}!`,
       "",
@@ -580,10 +601,10 @@ export default function Clientes() {
           <div>
             <h3 style={{ ...tituloSecao, marginBottom: 5 }}>
               <PlusCircle color={tema.ciano} size={20} />
-              Novo cliente
+              {editandoClienteId ? "Editar cliente" : "Novo cliente"}
             </h3>
             <p style={{ ...textoSecundario, margin: 0 }}>
-              Cadastre um condomínio, empresa ou proprietário.
+              {editandoClienteId ? "Atualize os dados do cadastro selecionado." : "Cadastre um condomínio, empresa ou proprietário."}
             </p>
           </div>
 
@@ -656,13 +677,13 @@ export default function Clientes() {
 
             <div>
               <label style={{ fontSize: 12, color: tema.secundario }}>
-                Telefone
+                WhatsApp do cliente (com DDD)
               </label>
               <input
                 style={campoStyle}
                 value={telefone}
                 onChange={event => setTelefone(event.target.value)}
-                placeholder="Telefone"
+                placeholder="Ex.: (38) 99999-9999"
               />
             </div>
 
@@ -702,7 +723,7 @@ export default function Clientes() {
                 disabled={salvando || carregando || !companyId}
               >
                 <Save size={17} />
-                {salvando ? "Salvando cliente..." : "Salvar cadastro"}
+                {salvando ? "Salvando..." : editandoClienteId ? "Salvar alterações" : "Salvar cadastro"}
               </button>
             </div>
           </form>
@@ -906,6 +927,9 @@ export default function Clientes() {
                   <button type="button" style={{ ...botaoSecundario, width: "100%" }} onClick={() => setClienteSelecionado(cliente.id)}>
                     <FileText size={15} /> Abrir ficha completa <ChevronRight size={15} />
                   </button>
+                  <button type="button" style={{ ...botaoSecundario, width: "100%" }} onClick={() => editarCliente(cliente)}>
+                    <Save size={15} /> Editar cadastro
+                  </button>
                   {cliente.user_id ? (
                     <>
                       <div style={{
@@ -919,14 +943,7 @@ export default function Clientes() {
                         <CircleCheck size={17} />
                         Acesso vinculado ao portal
                       </div>
-                      <button
-                        type="button"
-                        style={{ ...botaoSecundario, width: "100%" }}
-                        onClick={() => compartilharInstrucoesWhatsApp(cliente)}
-                      >
-                        <MessageCircle size={16} color="#4ade80" />
-                        Enviar instruções pelo WhatsApp
-                      </button>
+
                     </>
                   ) : (
                     <>
@@ -976,6 +993,16 @@ export default function Clientes() {
                       )}
                     </>
                   )}
+                  <button
+                    type="button"
+                    style={{ ...botaoSecundario, width: "100%", opacity: cliente.phone ? 1 : 0.5 }}
+                    disabled={!cliente.phone}
+                    onClick={() => compartilharInstrucoesWhatsApp(cliente)}
+                  >
+                    <MessageCircle size={16} color="#4ade80" />
+                    {cliente.user_id ? "Enviar instruções pelo WhatsApp" : "Enviar convite pelo WhatsApp"}
+                  </button>
+                  {!cliente.phone && <small style={{ color: "#fbbf24", fontSize: 10 }}>Cadastre o WhatsApp para habilitar o envio.</small>}
                 </div>
               </article>
             ))}
