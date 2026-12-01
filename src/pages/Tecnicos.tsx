@@ -19,7 +19,9 @@ import {
   UserRound,
   Pencil,
   Trash2,
-  RefreshCw
+  RefreshCw,
+  PlusCircle,
+  ChevronDown
 } from "lucide-react";
 
 const COLECAO = "tecnicos";
@@ -133,6 +135,7 @@ export default function Tecnicos() {
 
   const [form, setForm] = useState(formularioInicial);
   const [editandoId, setEditandoId] = useState<string | null>(null);
+  const [mostrarFormulario, setMostrarFormulario] = useState(false);
 
   const [fotoArquivo, setFotoArquivo] = useState<File | null>(null);
   const [fotoPreview, setFotoPreview] = useState("");
@@ -359,6 +362,7 @@ export default function Tecnicos() {
   function limparFormulario() {
     setForm(formularioInicial);
     setEditandoId(null);
+    setMostrarFormulario(false);
     setFotoArquivo(null);
     setFotoPreview("");
   }
@@ -518,6 +522,7 @@ export default function Tecnicos() {
 
   function editarTecnico(tecnico: Technician) {
     setEditandoId(tecnico.id);
+    setMostrarFormulario(true);
 
     setForm({
       nome: tecnico.name || "",
@@ -637,375 +642,159 @@ export default function Tecnicos() {
   }
 
   return (
-    <div className="module-page">
-      <h2>NIVORA TECH</h2>
+    <div className="module-page nv-technicians-compact">
+      {erro && <div className="card nv-tech-message nv-tech-error">{erro}</div>}
+      {mensagem && <div className="card nv-tech-message nv-tech-success">{mensagem}</div>}
 
-      <p>
-        Gestão profissional, presença e acompanhamento da equipe.
-      </p>
-
-      {erro && (
-        <div className="card" style={{ color: "#dc2626" }}>
-          {erro}
-        </div>
-      )}
-
-      {mensagem && (
-        <div className="card" style={{ color: "#16a34a" }}>
-          {mensagem}
-        </div>
-      )}
-
-      <h3>Painel de equipe</h3>
-
-      <div className="card">
-        <strong>Total de técnicos: {tecnicos.length}</strong>
-        <p>Conectados: {conectados}</p>
-        <p>Disponíveis: {disponiveis}</p>
-        <p>Desconectados: {tecnicos.length - conectados}</p>
-      </div>
-
-      <h3>Monitoramento da equipe</h3>
-
-      {tecnicos.length === 0 && (
-        <p>Nenhum técnico cadastrado ainda.</p>
-      )}
-
-      {tecnicos.map(tecnico => {
-        const status = obterStatus(tecnico);
-        const presenca = presencas.find(
-          item => item.technicianId === tecnico.id
-        );
-
-        return (
-          <div className="card" key={tecnico.id}>
-            <div style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 14
-            }}>
-              {fotosSalvas[tecnico.id] ? (
-                <img
-                  src={fotosSalvas[tecnico.id]}
-                  alt={`Foto de ${tecnico.name}`}
-                  style={{
-                    width: 64,
-                    height: 64,
-                    borderRadius: "50%",
-                    objectFit: "cover"
-                  }}
-                />
-              ) : (
-                <UserRound size={42} />
-              )}
-
-              <strong>{tecnico.name}</strong>
-            </div>
-
-            <p>
-              <span
-                style={{
-                  display: "inline-block",
-                  width: 11,
-                  height: 11,
-                  borderRadius: "50%",
-                  backgroundColor: status.cor,
-                  marginRight: 8
-                }}
-              />
-              <strong style={{ color: status.cor }}>
-                {status.texto}
-              </strong>
-            </p>
-
-            <p>Código: {tecnico.code || "Não informado"}</p>
-            <p>
-              Última atividade:{" "}
-              {formatarData(presenca?.lastSeenAt)}
-            </p>
-            <p>
-              Disponibilidade:{" "}
-              {presenca?.availability === "available"
-                ? "Disponível"
-                : presenca?.availability === "busy"
-                  ? "Em atendimento"
-                  : presenca?.availability === "unavailable"
-                    ? "Indisponível"
-                    : "Sem registro"}
-            </p>
-            <p>
-              Atendimentos em andamento:{" "}
-              {contarAtendimentos(tecnico.id)}
-            </p>
-            <p>Região: {tecnico.serviceRegion || "Não informada"}</p>
-            <p>
-              Especialidades:{" "}
-              {tecnico.qualifications?.join(", ") || "Não informadas"}
-            </p>
+      <section className="nv-team-summary">
+        <div className="nv-team-summary-title">
+          <div>
+            <strong>Equipe técnica</strong>
+            <small>Presença e disponibilidade</small>
           </div>
-        );
-      })}
+          <button type="button" className="nav-button nv-refresh-team" onClick={() => void carregarDados()}>
+            <RefreshCw size={15} /> Atualizar
+          </button>
+        </div>
+        <div className="nv-team-stats">
+          <div><strong>{tecnicos.length}</strong><small>Total</small></div>
+          <div><strong>{conectados}</strong><small>Conectados</small></div>
+          <div><strong>{disponiveis}</strong><small>Disponíveis</small></div>
+          <div><strong>{tecnicos.length - conectados}</strong><small>Desconectados</small></div>
+        </div>
+      </section>
 
-      <h3>
-        {editandoId ? "Editar técnico" : "Cadastrar novo técnico"}
-      </h3>
-
-      <div className="card">
-        <label>Foto do técnico</label>
-
-        <div style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 14,
-          margin: "12px 0"
-        }}>
-          {fotoPreview ? (
-            <img
-              src={fotoPreview}
-              alt="Prévia da foto"
-              style={{
-                width: 90,
-                height: 90,
-                borderRadius: "50%",
-                objectFit: "cover"
-              }}
-            />
-          ) : editandoId && fotosSalvas[editandoId] ? (
-            <img
-              src={fotosSalvas[editandoId]}
-              alt="Foto atual"
-              style={{
-                width: 90,
-                height: 90,
-                borderRadius: "50%",
-                objectFit: "cover"
-              }}
-            />
-          ) : (
-            <UserRound size={55} />
-          )}
-
-          <label className="nav-button" style={{ cursor: "pointer" }}>
-            <Camera size={18} />
-            Escolher foto
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              style={{ display: "none" }}
-              onChange={event =>
-                selecionarFoto(event.target.files?.[0])
+      <section className="nv-tech-register">
+        <div className="nv-tech-register-heading">
+          <div>
+            <strong>{editandoId ? "Editar técnico" : "Cadastro de técnico"}</strong>
+            <small>{editandoId ? "Atualize os dados do profissional" : "Adicione um profissional à equipe"}</small>
+          </div>
+          <button
+            type="button"
+            className="primary nv-toggle-register"
+            onClick={() => {
+              if (mostrarFormulario) {
+                limparFormulario();
+              } else {
+                setMostrarFormulario(true);
               }
-            />
-          </label>
+            }}
+          >
+            {mostrarFormulario ? <ChevronDown size={16} /> : <PlusCircle size={16} />}
+            {mostrarFormulario ? "Fechar" : "Novo técnico"}
+          </button>
         </div>
 
-        <small>JPG, PNG ou WEBP. Máximo de 3 MB.</small>
+        {mostrarFormulario && (
+          <div className="card nv-tech-form">
+            <label>Foto do técnico</label>
+            <div className="nv-tech-photo-row">
+              {fotoPreview ? (
+                <img src={fotoPreview} alt="Prévia da foto" />
+              ) : editandoId && fotosSalvas[editandoId] ? (
+                <img src={fotosSalvas[editandoId]} alt="Foto atual" />
+              ) : (
+                <UserRound size={38} />
+              )}
+              <label className="nav-button nv-photo-picker">
+                <Camera size={16} /> Escolher foto
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={event => selecionarFoto(event.target.files?.[0])}
+                />
+              </label>
+            </div>
+            <small>JPG, PNG ou WEBP. Máximo de 3 MB.</small>
 
-        {editandoId &&
-          tecnicos.find(item => item.id === editandoId)?.photoPath && (
-            <button
-              type="button"
-              onClick={() => {
-                const tecnico = tecnicos.find(
-                  item => item.id === editandoId
-                );
-
-                if (tecnico) void removerFoto(tecnico);
-              }}
-            >
-              Remover foto atual
-            </button>
-          )}
-
-        <label>Nome completo</label>
-        <input
-          value={form.nome}
-          onChange={e => atualizarCampo("nome", e.target.value)}
-          placeholder="Nome completo"
-        />
-
-        <label>Código de identificação</label>
-        <input
-          value={form.codigo}
-          onChange={e => atualizarCampo("codigo", e.target.value)}
-          placeholder="Ex.: TEC-001"
-        />
-
-        <label>Telefone</label>
-        <input
-          value={form.telefone}
-          onChange={e => atualizarCampo("telefone", e.target.value)}
-          placeholder="Telefone de contato"
-        />
-
-        <label>E-mail</label>
-        <input
-          type="email"
-          value={form.email}
-          onChange={e => atualizarCampo("email", e.target.value)}
-          placeholder="E-mail profissional"
-        />
-
-        <label>Registro profissional</label>
-        <input
-          value={form.registro}
-          onChange={e => atualizarCampo("registro", e.target.value)}
-          placeholder="Registro, se aplicável"
-        />
-
-        <label>Data de admissão</label>
-        <input
-          type="date"
-          value={form.admissao}
-          onChange={e => atualizarCampo("admissao", e.target.value)}
-        />
-
-        <label>Região de atendimento</label>
-        <input
-          value={form.regiao}
-          onChange={e => atualizarCampo("regiao", e.target.value)}
-          placeholder="Ex.: Montes Claros e região"
-        />
-
-        <label>Especialidades</label>
-        <input
-          value={form.especialidades}
-          onChange={e =>
-            atualizarCampo("especialidades", e.target.value)
-          }
-          placeholder="Elétrica, mecânica, manutenção"
-        />
-
-        <label>Certificações e treinamentos</label>
-        <input
-          value={form.certificacoes}
-          onChange={e =>
-            atualizarCampo("certificacoes", e.target.value)
-          }
-          placeholder="Separe os itens por vírgula"
-        />
-
-        <label>Situação profissional</label>
-        <select
-          value={form.status}
-          onChange={e => atualizarCampo("status", e.target.value)}
-        >
-          <option value="active">Ativo</option>
-          <option value="inactive">Inativo</option>
-          <option value="on_leave">Afastado</option>
-        </select>
-
-        <label>Disponibilidade para atendimento</label>
-        <select
-          value={form.disponivel ? "sim" : "nao"}
-          onChange={e =>
-            atualizarCampo("disponivel", e.target.value === "sim")
-          }
-        >
-          <option value="sim">Disponível</option>
-          <option value="nao">Indisponível</option>
-        </select>
-
-        <button
-          className="primary"
-          onClick={salvarTecnico}
-          disabled={salvando}
-        >
-          {salvando
-            ? "Salvando..."
-            : editandoId
-              ? "Salvar alterações"
-              : "Cadastrar técnico"}
-        </button>
-
-        {editandoId && (
-          <button onClick={limparFormulario}>
-            Cancelar edição
-          </button>
-        )}
-      </div>
-
-      <h3>Técnicos cadastrados ({tecnicos.length})</h3>
-
-      {tecnicos.map(tecnico => (
-        <div className="card" key={tecnico.id}>
-          <div style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 12
-          }}>
-            {fotosSalvas[tecnico.id] ? (
-              <img
-                src={fotosSalvas[tecnico.id]}
-                alt={`Foto de ${tecnico.name}`}
-                style={{
-                  width: 58,
-                  height: 58,
-                  borderRadius: "50%",
-                  objectFit: "cover"
+            {editandoId && tecnicos.find(item => item.id === editandoId)?.photoPath && (
+              <button
+                type="button"
+                className="nav-button"
+                onClick={() => {
+                  const tecnico = tecnicos.find(item => item.id === editandoId);
+                  if (tecnico) void removerFoto(tecnico);
                 }}
-              />
-            ) : (
-              <UserRound size={38} />
+              >
+                Remover foto atual
+              </button>
             )}
 
-            <strong>{tecnico.name}</strong>
+            <div className="nv-tech-form-grid">
+              <div><label>Nome completo</label><input value={form.nome} onChange={e => atualizarCampo("nome", e.target.value)} placeholder="Nome completo" /></div>
+              <div><label>Código de identificação</label><input value={form.codigo} onChange={e => atualizarCampo("codigo", e.target.value)} placeholder="Ex.: TEC-001" /></div>
+              <div><label>Telefone</label><input value={form.telefone} onChange={e => atualizarCampo("telefone", e.target.value)} placeholder="Telefone de contato" /></div>
+              <div><label>E-mail</label><input type="email" value={form.email} onChange={e => atualizarCampo("email", e.target.value)} placeholder="E-mail profissional" /></div>
+              <div><label>Registro profissional</label><input value={form.registro} onChange={e => atualizarCampo("registro", e.target.value)} placeholder="Registro, se aplicável" /></div>
+              <div><label>Data de admissão</label><input type="date" value={form.admissao} onChange={e => atualizarCampo("admissao", e.target.value)} /></div>
+              <div><label>Região de atendimento</label><input value={form.regiao} onChange={e => atualizarCampo("regiao", e.target.value)} placeholder="Ex.: Montes Claros e região" /></div>
+              <div><label>Especialidades</label><input value={form.especialidades} onChange={e => atualizarCampo("especialidades", e.target.value)} placeholder="Elétrica, mecânica, manutenção" /></div>
+              <div><label>Certificações e treinamentos</label><input value={form.certificacoes} onChange={e => atualizarCampo("certificacoes", e.target.value)} placeholder="Separe os itens por vírgula" /></div>
+              <div><label>Situação profissional</label><select value={form.status} onChange={e => atualizarCampo("status", e.target.value)}><option value="active">Ativo</option><option value="inactive">Inativo</option><option value="on_leave">Afastado</option></select></div>
+              <div><label>Disponibilidade para atendimento</label><select value={form.disponivel ? "sim" : "nao"} onChange={e => atualizarCampo("disponivel", e.target.value === "sim")}><option value="sim">Disponível</option><option value="nao">Indisponível</option></select></div>
+            </div>
+            <div className="nv-tech-form-actions">
+              <button className="primary" onClick={salvarTecnico} disabled={salvando}>
+                {salvando ? "Salvando..." : editandoId ? "Salvar alterações" : "Cadastrar técnico"}
+              </button>
+              {editandoId && <button type="button" className="nav-button" onClick={limparFormulario}>Cancelar edição</button>}
+            </div>
           </div>
+        )}
+      </section>
 
-          <p>Código: {tecnico.code || "Não informado"}</p>
-          <p>Telefone: {tecnico.phone || "Não informado"}</p>
-          <p>E-mail: {tecnico.email || "Não informado"}</p>
-          <p>
-            Registro:{" "}
-            {tecnico.professionalRegistration || "Não informado"}
-          </p>
-          <p>Admissão: {tecnico.admissionDate || "Não informada"}</p>
-          <p>Região: {tecnico.serviceRegion || "Não informada"}</p>
-
-          <p>
-            Especialidades:{" "}
-            {tecnico.qualifications?.join(", ") || "Não informadas"}
-          </p>
-
-          <p>
-            Certificações:{" "}
-            {tecnico.certifications?.join(", ") || "Não informadas"}
-          </p>
-
-          <p>
-            Situação: {
-              tecnico.status === "inactive"
-                ? "Inativo"
-                : tecnico.status === "on_leave"
-                  ? "Afastado"
-                  : "Ativo"
-            }
-          </p>
-
-          <p>
-            Disponibilidade cadastrada:{" "}
-            {tecnico.available ? "Disponível" : "Indisponível"}
-          </p>
-
-          <button
-            className="primary"
-            onClick={() => editarTecnico(tecnico)}
-          >
-            <Pencil size={16} />
-            Editar
-          </button>
-
-          <button onClick={() => excluirTecnico(tecnico)}>
-            <Trash2 size={16} />
-            Excluir
-          </button>
+      <section className="nv-tech-directory">
+        <div className="nv-tech-directory-title">
+          <strong>Técnicos cadastrados</strong>
+          <span>{tecnicos.length}</span>
         </div>
-      ))}
 
-      <button onClick={() => void carregarDados()}>
-        <RefreshCw size={16} />
-        Atualizar equipe
-      </button>
+        {tecnicos.length === 0 ? (
+          <p>Nenhum técnico cadastrado ainda.</p>
+        ) : (
+          <div className="nv-tech-list">
+            {tecnicos.map(tecnico => {
+              const status = obterStatus(tecnico);
+              const presenca = presencas.find(item => item.technicianId === tecnico.id);
+              return (
+                <article className="nv-tech-person" key={tecnico.id}>
+                  <div className="nv-tech-person-main">
+                    {fotosSalvas[tecnico.id] ? (
+                      <img src={fotosSalvas[tecnico.id]} alt={`Foto de ${tecnico.name}`} />
+                    ) : (
+                      <div className="nv-tech-person-avatar"><UserRound size={22} /></div>
+                    )}
+                    <div className="nv-tech-person-info">
+                      <strong>{tecnico.name}</strong>
+                      <small><i style={{ backgroundColor: status.cor }} />{status.texto} · {tecnico.code || "Sem código"}</small>
+                    </div>
+                    <div className="nv-tech-person-actions">
+                      <button type="button" className="nav-button" onClick={() => editarTecnico(tecnico)}><Pencil size={15} /> Editar</button>
+                      <button type="button" className="nav-button" onClick={() => void excluirTecnico(tecnico)}><Trash2 size={15} /></button>
+                    </div>
+                  </div>
+                  <details className="nv-tech-person-details">
+                    <summary>Ver dados e atividade</summary>
+                    <div className="nv-tech-person-data">
+                      <span>Telefone: {tecnico.phone || "Não informado"}</span>
+                      <span>E-mail: {tecnico.email || "Não informado"}</span>
+                      <span>Registro: {tecnico.professionalRegistration || "Não informado"}</span>
+                      <span>Admissão: {tecnico.admissionDate || "Não informada"}</span>
+                      <span>Região: {tecnico.serviceRegion || "Não informada"}</span>
+                      <span>Especialidades: {tecnico.qualifications?.join(", ") || "Não informadas"}</span>
+                      <span>Certificações: {tecnico.certifications?.join(", ") || "Não informadas"}</span>
+                      <span>Última atividade: {formatarData(presenca?.lastSeenAt)}</span>
+                      <span>Disponibilidade: {presenca?.availability === "available" ? "Disponível" : presenca?.availability === "busy" ? "Em atendimento" : presenca?.availability === "unavailable" ? "Indisponível" : "Sem registro"}</span>
+                      <span>Atendimentos em andamento: {contarAtendimentos(tecnico.id)}</span>
+                    </div>
+                  </details>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
