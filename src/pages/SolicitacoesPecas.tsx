@@ -489,7 +489,7 @@ export default function SolicitacoesPecas() {
           let photoUrl: string | null = null;
 
           if (item.photo_path) {
-            const { data: foto, error: erroFoto } = await database.storage
+            const { data: foto, error: erroFoto } = await database!.storage
               .from("nivora-ordens-pecas")
               .createSignedUrl(item.photo_path, 3600);
 
