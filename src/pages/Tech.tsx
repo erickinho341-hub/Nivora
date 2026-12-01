@@ -264,6 +264,340 @@ const estilos = `
   color: #edf6ff;
 }
 
+/* NIVORA TECH: layout compacto para a equipe */
+.nv-tech-content .nv-technicians-compact {
+  display: grid;
+  gap: 12px;
+}
+
+.nv-tech-content .nv-technicians-compact > h2,
+.nv-tech-content .nv-technicians-compact > h3 {
+  display: none;
+}
+
+.nv-tech-content .nv-team-summary,
+.nv-tech-content .nv-tech-register,
+.nv-tech-content .nv-tech-directory {
+  padding: 13px;
+  border: 1px solid rgba(117,163,204,.17);
+  border-radius: 12px;
+  background: #0d2034;
+}
+
+.nv-tech-content .nv-team-summary-title,
+.nv-tech-content .nv-tech-register-heading,
+.nv-tech-content .nv-tech-directory-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.nv-tech-content .nv-team-summary-title > div,
+.nv-tech-content .nv-tech-register-heading > div {
+  display: grid;
+  gap: 3px;
+}
+
+.nv-tech-content .nv-team-summary small,
+.nv-tech-content .nv-tech-register small {
+  display: block;
+  font-size: 11px;
+  color: #91a9c1;
+}
+
+.nv-tech-content .nv-team-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0,1fr));
+  gap: 7px;
+  margin-top: 11px;
+}
+
+.nv-tech-content .nv-team-stats > div {
+  display: grid;
+  gap: 2px;
+  padding: 9px 6px;
+  text-align: center;
+  background: #102a43;
+  border-radius: 8px;
+}
+
+.nv-tech-content .nv-team-stats strong {
+  color: #70d9ff !important;
+  font-size: 18px;
+}
+
+.nv-tech-content .nv-team-stats small {
+  font-size: 10px;
+}
+
+.nv-tech-content .nv-refresh-team,
+.nv-tech-content .nv-toggle-register {
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 10px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.nv-tech-content .nv-tech-message {
+  padding: 9px 11px;
+  margin: 0;
+  font-size: 12px;
+}
+
+.nv-tech-content .nv-tech-error { color: #ffd5dc !important; }
+.nv-tech-content .nv-tech-success { color: #b9fff1 !important; }
+
+.nv-tech-content .nv-tech-form {
+  padding: 12px;
+  margin: 12px 0 0;
+  background: #091a2c;
+}
+
+.nv-tech-content .nv-tech-photo-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0;
+}
+
+.nv-tech-content .nv-tech-photo-row > img {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.nv-tech-content .nv-photo-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  padding: 8px 10px;
+  font-size: 11px;
+}
+
+.nv-tech-content .nv-photo-picker input {
+  display: none;
+}
+
+.nv-tech-content .nv-tech-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 9px;
+  margin-top: 12px;
+}
+
+.nv-tech-content .nv-tech-form-grid > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.nv-tech-content .nv-tech-form-grid label {
+  font-size: 11px;
+}
+
+.nv-tech-content .nv-tech-form-grid input,
+.nv-tech-content .nv-tech-form-grid select {
+  min-width: 0;
+  padding: 9px 10px;
+  font-size: 12px;
+}
+
+.nv-tech-content .nv-tech-form-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.nv-tech-content .nv-tech-form-actions button {
+  width: auto;
+  padding: 9px 12px;
+  font-size: 12px;
+}
+
+.nv-tech-content .nv-tech-directory-title {
+  margin-bottom: 9px;
+}
+
+.nv-tech-content .nv-tech-directory-title > span {
+  padding: 3px 8px;
+  border-radius: 20px;
+  background: #15364d;
+  color: #70d9ff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.nv-tech-content .nv-tech-list {
+  display: grid;
+  gap: 7px;
+}
+
+.nv-tech-content .nv-tech-person {
+  padding: 10px;
+  border: 1px solid #29445f;
+  border-radius: 10px;
+  background: #091a2c;
+}
+
+.nv-tech-content .nv-tech-person-main {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.nv-tech-content .nv-tech-person-main > img,
+.nv-tech-content .nv-tech-person-avatar {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.nv-tech-content .nv-tech-person-avatar {
+  display: grid;
+  place-items: center;
+  background: #15364d;
+  color: #70d9ff;
+}
+
+.nv-tech-content .nv-tech-person-info {
+  display: grid;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+
+.nv-tech-content .nv-tech-person-info strong {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.nv-tech-content .nv-tech-person-info small {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+}
+
+.nv-tech-content .nv-tech-person-info i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: 0 0 7px;
+}
+
+.nv-tech-content .nv-tech-person-actions {
+  display: flex;
+  gap: 5px;
+}
+
+.nv-tech-content .nv-tech-person-actions button {
+  width: auto;
+  padding: 6px 8px;
+  font-size: 10px;
+}
+
+.nv-tech-content .nv-tech-person-details {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(117,163,204,.14);
+  font-size: 11px;
+}
+
+.nv-tech-content .nv-tech-person-details summary {
+  color: #70cfee;
+  cursor: pointer;
+}
+
+.nv-tech-content .nv-tech-person-data {
+  display: grid;
+  gap: 5px;
+  padding-top: 8px;
+  color: #a9bfd4;
+  font-size: 11px;
+}
+
+@media (max-width: 520px) {
+  .nv-tech-header {
+    padding: 10px;
+    margin-bottom: 10px;
+  }
+
+  .nv-tech-heading-icon {
+    display: none;
+  }
+
+  .nv-tech-heading h3 {
+    font-size: 14px;
+  }
+
+  .nv-tech-heading p {
+    font-size: 10px;
+    margin-top: 3px;
+  }
+
+  .nv-tech-tabs {
+    grid-template-columns: repeat(3,minmax(0,1fr));
+    gap: 5px;
+    margin-top: 10px;
+  }
+
+  .nv-tech-tab {
+    justify-content: center;
+    min-height: 39px;
+    padding: 6px 4px;
+    gap: 4px;
+    font-size: 9px;
+    text-align: center;
+  }
+
+  .nv-tech-tab svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  .nv-tech-content .nv-team-stats {
+    gap: 5px;
+  }
+
+  .nv-tech-content .nv-team-stats > div {
+    padding: 7px 3px;
+  }
+
+  .nv-tech-content .nv-team-stats strong {
+    font-size: 15px;
+  }
+
+  .nv-tech-content .nv-team-stats small {
+    font-size: 9px;
+  }
+
+  .nv-tech-content .nv-tech-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .nv-tech-content .nv-tech-person-main {
+    flex-wrap: wrap;
+  }
+
+  .nv-tech-content .nv-tech-person-info {
+    flex-basis: calc(100% - 55px);
+  }
+
+  .nv-tech-content .nv-tech-person-actions {
+    margin-left: 47px;
+  }
+}
+
 /* Evita textos apagados em elementos desabilitados */
 
 .nv-tech-content button:disabled,
