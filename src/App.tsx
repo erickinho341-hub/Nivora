@@ -11,6 +11,7 @@ import DefinirSenha from "./pages/DefinirSenha";
 import PainelTecnico from "./pages/PainelTecnico";
 import PainelCliente from "./pages/PainelCliente";
 import AlertasGestao from "./pages/AlertasGestao";
+import BibliotecaTecnica from "./pages/BibliotecaTecnica";
 
 import { database, testarConexao } from "./lib/database";
 
@@ -30,6 +31,7 @@ import {
   X,
   Server,
   ChartNoAxesCombined,
+  BookOpen,
   Plus,
   ChevronRight,
   PhoneCall,
@@ -60,6 +62,13 @@ const modules = [
     description: "Indicadores, desempenho e inteligência operacional.",
     icon: ChartNoAxesCombined,
     color: "cyan"
+  },
+  {
+    id: "biblioteca",
+    name: "NIVORA BIBLIOTECA TÉCNICA",
+    description: "Manuais, documentação e referências técnicas por equipamento.",
+    icon: BookOpen,
+    color: "blue"
   }
 ];
 
@@ -1307,6 +1316,8 @@ export default function App() {
             </>
           ) : activeModule === "tech" ? (
             <Tech />
+          ) : activeModule === "biblioteca" ? (
+            <BibliotecaTecnica />
           ) : activeModule === "analytics" && isGestor ? (
             <>
               <section className="nv-welcome nv-analytics-hero">
