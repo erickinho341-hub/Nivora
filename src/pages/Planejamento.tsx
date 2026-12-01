@@ -112,10 +112,10 @@ function corStatus(status: string) {
     under_review: "#b45309",
     approved: "#15803d",
     returned: "#b91c1c",
-    cancelled: "#64748b"
+    cancelled: "#91a9c1"
   };
 
-  return mapa[status] || "#475569";
+  return mapa[status] || "#9bb1c7";
 }
 
 function statusPeca(status: string) {
@@ -691,13 +691,13 @@ export default function Planejamento() {
       </div>
 
       {erro && (
-        <div className="card" style={{ color: "#dc2626", overflowWrap: "anywhere" }}>
+        <div className="card" style={{ color: "#ff9da9", overflowWrap: "anywhere" }}>
           {erro}
         </div>
       )}
 
       {mensagem && (
-        <div className="card" style={{ color: "#16a34a" }}>
+        <div className="card" style={{ color: "#82e6b2" }}>
           {mensagem}
         </div>
       )}
@@ -756,8 +756,8 @@ export default function Planejamento() {
                     padding: 14,
                     borderRadius: 10,
                     border: selecionado ? "2px solid #2563eb" : "1px solid #d1d5db",
-                    background: selecionado ? "#eff6ff" : "#ffffff",
-                    color: "#1e293b",
+                    background: selecionado ? "#123b5a" : "#0b1d30",
+                    color: "#e4effa",
                     cursor: "pointer"
                   }}
                 >
@@ -765,7 +765,7 @@ export default function Planejamento() {
                   <span style={{ display: "block", fontSize: 13, marginTop: 4 }}>
                     {total} manutenção(ões) no período
                   </span>
-                  <span style={{ display: "block", fontSize: 12, marginTop: 5, color: "#64748b" }}>
+                  <span style={{ display: "block", fontSize: 12, marginTop: 5, color: "#91a9c1" }}>
                     {contarStatus(tecnico.id, "scheduled")} pendentes ·{" "}
                     {contarStatus(tecnico.id, "in_progress")} em andamento ·{" "}
                     {contarStatus(tecnico.id, "approved")} aprovadas
@@ -793,7 +793,7 @@ export default function Planejamento() {
           <RefreshCw size={16} /> Atualizar lista
         </button>
 
-        <p style={{ fontSize: 12, color: "#64748b" }}>
+        <p style={{ fontSize: 12, color: "#91a9c1" }}>
           Toque em uma manutenção para abrir os detalhes. Deslize dentro da lista para ver as demais.
         </p>
 
@@ -810,7 +810,7 @@ export default function Planejamento() {
             gap: 8,
             marginTop: 12,
             padding: "2px 5px 8px 2px",
-            border: "1px solid #e2e8f0",
+            border: "1px solid rgba(117,163,204,.2)",
             borderRadius: 10,
             scrollbarWidth: "thin"
           }}
@@ -848,7 +848,7 @@ export default function Planejamento() {
                   style={{
                     border: "1px solid #d1d5db",
                     borderRadius: 10,
-                    background: "#ffffff",
+                    background: "#0b1d30",
                     overflow: "hidden",
                     flexShrink: 0
                   }}
@@ -858,7 +858,7 @@ export default function Planejamento() {
                       listStyle: "none",
                       cursor: "pointer",
                       padding: 12,
-                      color: "#1e293b",
+                      color: "#e4effa",
                       WebkitTapHighlightColor: "transparent",
                       userSelect: "none"
                     }}
@@ -880,7 +880,7 @@ export default function Planejamento() {
                       </span>
                     </div>
 
-                    <small style={{ display: "block", color: "#64748b", marginTop: 5 }}>
+                    <small style={{ display: "block", color: "#91a9c1", marginTop: 5 }}>
                       {nomeCliente(clienteId)}
                     </small>
 
@@ -892,7 +892,7 @@ export default function Planejamento() {
                       gap: 8,
                       marginTop: 9
                     }}>
-                      <small style={{ color: "#475569" }}>
+                      <small style={{ color: "#9bb1c7" }}>
                         {visita.scheduled_date
                           ? new Date(`${visita.scheduled_date}T12:00:00`).toLocaleDateString("pt-BR")
                           : "Data a definir"}
@@ -912,7 +912,7 @@ export default function Planejamento() {
                           <Package size={12} style={{ display: "inline", verticalAlign: "middle" }} /> Peça para trocar
                         </span>
                       ) : (
-                        <span style={{ color: "#64748b", fontSize: 11 }}>
+                        <span style={{ color: "#91a9c1", fontSize: 11 }}>
                           {quantidadePecas(visita.id) > 0
                             ? "Peças registradas"
                             : "Sem peças solicitadas"}
@@ -926,7 +926,7 @@ export default function Planejamento() {
                       alignItems: "center",
                       gap: 12,
                       marginTop: 8,
-                      color: "#475569",
+                      color: "#9bb1c7",
                       fontSize: 11
                     }}>
                       <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
@@ -942,9 +942,9 @@ export default function Planejamento() {
                   </summary>
 
                   <div style={{
-                    borderTop: "1px solid #e2e8f0",
+                    borderTop: "1px solid rgba(117,163,204,.2)",
                     padding: 12,
-                    background: "#f8fafc"
+                    background: "#0b1d30"
                   }}>
                     <p><strong>Frequência:</strong> {visita.frequency}</p>
                     <p><strong>Status:</strong> {statusVisita(visita.status)}</p>
@@ -961,7 +961,7 @@ export default function Planejamento() {
                       resultadosVisita.map(resultado => (
                         <div key={resultado.id} style={{
                           padding: "8px 0",
-                          borderTop: "1px solid #e2e8f0"
+                          borderTop: "1px solid rgba(117,163,204,.2)"
                         }}>
                           <strong>{nomeChecklist(resultado.checklist_item_id)}</strong>
                           <p>Resultado: {resultadoChecklist(resultado.result)}</p>
@@ -984,7 +984,7 @@ export default function Planejamento() {
                       pecasVisita.map(peca => (
                         <div key={peca.id} style={{
                           padding: "8px 0",
-                          borderTop: "1px solid #e2e8f0"
+                          borderTop: "1px solid rgba(117,163,204,.2)"
                         }}>
                           <strong>{peca.part_name}</strong>
                           <p>Quantidade: {peca.quantity}</p>
@@ -1009,7 +1009,7 @@ export default function Planejamento() {
                       aprovacoesVisita.map(aprovacao => (
                         <div key={aprovacao.id} style={{
                           padding: "8px 0",
-                          borderTop: "1px solid #e2e8f0"
+                          borderTop: "1px solid rgba(117,163,204,.2)"
                         }}>
                           <strong>
                             {aprovacao.decision === "approved"
@@ -1039,7 +1039,7 @@ export default function Planejamento() {
                           padding: 12,
                           border: "1px solid #fecaca",
                           borderRadius: 8,
-                          background: "#fff1f2",
+                          background: "#321d2a",
                           color: "#b91c1c",
                           fontWeight: 600,
                           cursor: "pointer"
@@ -1053,7 +1053,7 @@ export default function Planejamento() {
                     )}
 
                     {visita.status !== "scheduled" && (
-                      <p style={{ color: "#64748b", fontSize: 12, marginTop: 14 }}>
+                      <p style={{ color: "#91a9c1", fontSize: 12, marginTop: 14 }}>
                         Esta manutenção não pode ser excluída porque já saiu do estado pendente.
                       </p>
                     )}
@@ -1124,7 +1124,7 @@ export default function Planejamento() {
                   left: 12,
                   top: "50%",
                   transform: "translateY(-50%)",
-                  color: "#64748b",
+                  color: "#91a9c1",
                   pointerEvents: "none"
                 }} />
 
@@ -1142,11 +1142,11 @@ export default function Planejamento() {
               </div>
 
               <div style={{
-                border: "1px solid #cbd5e1",
+                border: "1px solid #29445f",
                 borderRadius: 10,
                 maxHeight: 320,
                 overflowY: "auto",
-                background: "#ffffff",
+                background: "#0b1d30",
                 padding: 8
               }}>
                 {elevadoresFiltrados.length === 0 ? (
@@ -1161,9 +1161,9 @@ export default function Planejamento() {
                         alignItems: "center",
                         gap: 12,
                         padding: "13px 10px",
-                        borderBottom: "1px solid #e2e8f0",
-                        background: selecionado ? "#eff6ff" : "#ffffff",
-                        color: "#1e293b",
+                        borderBottom: "1px solid rgba(117,163,204,.2)",
+                        background: selecionado ? "#123b5a" : "#0b1d30",
+                        color: "#e4effa",
                         cursor: "pointer"
                       }}>
                         <input
@@ -1176,7 +1176,7 @@ export default function Planejamento() {
                           <strong style={{ display: "block" }}>
                             {elevador.identification || "Elevador sem identificação"}
                           </strong>
-                          <small style={{ color: "#64748b" }}>
+                          <small style={{ color: "#91a9c1" }}>
                             {nomeCliente(elevador.client_id)}
                           </small>
                         </span>
