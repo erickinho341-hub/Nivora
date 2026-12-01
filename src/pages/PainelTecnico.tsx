@@ -12,7 +12,6 @@ import EvidenciasManutencao from "./EvidenciasManutencao";
 import BibliotecaTecnica from "./BibliotecaTecnica";
 import PerfilUsuario from "./PerfilUsuario";
 
-type Availability = "available" | "unavailable" | "busy";
 
 type TechnicianProfile = {
   id: string;
@@ -466,40 +465,6 @@ export default function PainelTecnico({
     }
   }
 
-  async function alterarDisponibilidade(valor: Availability) {
-    const db = database;
-    if (!db || !presenca || valor === "busy") return;
-
-    setSalvando(true);
-    setErro("");
-    setMensagem("");
-
-    try {
-      const agora = new Date().toISOString();
-
-      const { data, error } = await db
-        .from("technician_presence")
-        .update({
-          availability: valor,
-          availability_updated_at: agora,
-          is_online: true,
-          last_seen_at: agora
-        })
-        .eq("technician_id", tecnico.id)
-        .eq("company_id", tecnico.company_id)
-        .select("*")
-        .single();
-
-      if (error) throw error;
-
-      setPresenca(data as Presence);
-      setMensagem("Disponibilidade atualizada.");
-    } catch (error) {
-      setErro("Falha ao atualizar disponibilidade: " + mensagemErro(error));
-    } finally {
-      setSalvando(false);
-    }
-  }
 
   async function abrirNotificacao(id: string) {
     const db = database;
@@ -669,15 +634,6 @@ export default function PainelTecnico({
 
     return () => window.clearInterval(intervalo);
   }, [presenca?.id, tecnico.id]);
-
-  const disponibilidadeTexto =
-    presenca?.availability === "available"
-      ? "Disponível"
-      : presenca?.availability === "busy"
-        ? "Em atendimento"
-        : presenca?.availability === "unavailable"
-          ? "Indisponível"
-          : "Sem registro";
 
   const visitasPendentes = visitas.filter(
     item => item.status === "scheduled" || item.status === "returned"
@@ -1234,7 +1190,7 @@ export default function PainelTecnico({
         <section>
           <h3 style={tituloSecao}>
             <Wifi color={tema.ciano} size={19} />
-            Minha presença e disponibilidade
+            Minha presença
           </h3>
 
           <div style={card}>
@@ -1263,12 +1219,6 @@ export default function PainelTecnico({
                   {presenca?.is_online ? "Conectado" : "Desconectado"}
                 </strong>
               </div>
-              <div>
-                <span style={textoSecundario}>Disponibilidade</span>
-                <strong style={{ display: "block", marginTop: 6 }}>
-                  {disponibilidadeTexto}
-                </strong>
-              </div>
             </div>
 
             <div style={{
@@ -1277,40 +1227,6 @@ export default function PainelTecnico({
               gap: 8,
               marginTop: 18
             }}>
-              <button
-                type="button"
-                onClick={() => void atualizarPresenca()}
-                style={botaoPrimario}
-              >
-                <RefreshCw size={15} />
-                Atualizar presença
-              </button>
-
-              <button
-                type="button"
-                disabled={salvando || !presenca}
-                onClick={() => void alterarDisponibilidade("available")}
-                style={{
-                  ...botaoSecundario,
-                  borderColor: presenca?.availability === "available" ? "#4ade80" : tema.borda,
-                  color: presenca?.availability === "available" ? "#4ade80" : tema.texto
-                }}
-              >
-                Disponível
-              </button>
-
-              <button
-                type="button"
-                disabled={salvando || !presenca}
-                onClick={() => void alterarDisponibilidade("unavailable")}
-                style={{
-                  ...botaoSecundario,
-                  borderColor: presenca?.availability === "unavailable" ? "#fb7185" : tema.borda,
-                  color: presenca?.availability === "unavailable" ? "#fb7185" : tema.texto
-                }}
-              >
-                Indisponível
-              </button>
             </div>
 
             <p style={{
