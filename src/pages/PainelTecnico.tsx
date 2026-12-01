@@ -8,6 +8,7 @@ import {
   CheckCircle2, AlertCircle, ChevronRight, Wifi
 } from "lucide-react";
 import { database } from "../lib/database";
+import NIVORAAssistente from "./NIVORAAssistente";
 import EvidenciasManutencao from "./EvidenciasManutencao";
 import BibliotecaTecnica from "./BibliotecaTecnica";
 import PerfilUsuario from "./PerfilUsuario";
@@ -285,6 +286,7 @@ export default function PainelTecnico({
   const [erro, setErro] = useState("");
   const [mensagem, setMensagem] = useState("");
   const [mostrarPerfil, setMostrarPerfil] = useState(false);
+  const [mostrarNivoraAI, setMostrarNivoraAI] = useState(false);
 
   const primeiroNome = tecnico.name.trim().split(/\s+/)[0] || "Técnico";
 
