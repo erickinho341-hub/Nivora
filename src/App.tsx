@@ -15,6 +15,7 @@ import BibliotecaTecnica from "./pages/BibliotecaTecnica";
 import PerfilUsuario from "./pages/PerfilUsuario";
 import IdentidadeEmpresa from "./pages/IdentidadeEmpresa";
 import DetalheManutencao from "./pages/DetalheManutencao";
+import NIVORAAssistente from "./pages/NIVORAAssistente";
 
 import { database, testarConexao } from "./lib/database";
 
@@ -43,7 +44,8 @@ import {
   Package,
   RefreshCw,
   UserRound,
-  ArrowLeft
+  ArrowLeft,
+  BrainCircuit
 } from "lucide-react";
 
 const modules = [
@@ -76,6 +78,14 @@ const modules = [
     color: "blue"
   }
 ];
+
+const aiModule = {
+  id: "ai",
+  name: "NIVORA AI",
+  description: "Assistente inteligente para análise e organização de informações técnicas.",
+  icon: BrainCircuit,
+  color: "cyan"
+};
 
 const managementAlertsModule = {
   id: "team-alerts",
@@ -588,7 +598,7 @@ export default function App() {
 
   const visibleModules = [
     ...modules,
-    ...(isGestor ? [managementAlertsModule] : []),
+    ...(isGestor ? [managementAlertsModule, aiModule] : []),
     ...(isPlatformAdmin
       ? [{
           id: "admin",
@@ -1331,6 +1341,8 @@ export default function App() {
             <Tech />
           ) : activeModule === "biblioteca" ? (
             <BibliotecaTecnica />
+          ) : activeModule === "ai" && isGestor ? (
+            <NIVORAAssistente />
           ) : activeModule === "analytics" && isGestor ? (
             <>
               <section className="nv-welcome nv-analytics-hero">
