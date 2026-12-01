@@ -505,6 +505,14 @@ export default function App() {
   const [analyticsOrders, setAnalyticsOrders] = useState<Array<{
     id: string; title: string | null; status: string | null; type: string | null;
     created_at: string | null; description: string | null;
+    client_id: string | null; elevator_id: string | null;
+  }>>([]);
+  const [analyticsClients, setAnalyticsClients] = useState<Array<{
+    id: string; name: string; client_type: string | null; document: string | null;
+  }>>([]);
+  const [analyticsElevators, setAnalyticsElevators] = useState<Array<{
+    id: string; client_id: string; identification: string; elevator_type: string | null;
+    manufacturer: string | null; model: string | null; serial_number: string | null; status: string | null;
   }>>([]);
   const [analyticsFilter, setAnalyticsFilter] = useState<{
     kind: "status" | "type" | "month"; value: string; label: string;
@@ -723,6 +731,8 @@ export default function App() {
       setOrderTypeSummary([]);
       setMonthlyOrderSummary([]);
       setAnalyticsOrders([]);
+      setAnalyticsClients([]);
+      setAnalyticsElevators([]);
       setAnalyticsFilter(null);
       setMetricsError(null);
       setLoadingMetrics(false);
@@ -740,16 +750,18 @@ export default function App() {
           elevadoresResult,
           ordensResult,
           preventivasResult,
-          pecasResult
+          pecasResult,
+          clientesResult,
+          configuracoesElevadoresResult
         ] = await Promise.all([
           database!
             .from("elevators")
-            .select("id", { count: "exact", head: true })
+            .select("id, client_id, identification, elevator_type, manufacturer, model, serial_number, status")
             .eq("company_id", companyId),
 
           database!
             .from("maintenance_orders")
-            .select("id, title, description, status, type, departure_at, created_at")
+            .select("id, title, description, status, type, departure_at, created_at, client_id, elevator_id")
             .eq("company_id", companyId),
 
           database!
@@ -760,6 +772,17 @@ export default function App() {
           database!
             .from("maintenance_order_parts")
             .select("id", { count: "exact", head: true })
+            .eq("company_id", companyId),
+
+          database!
+            .from("clients")
+            .select("id, name, client_type, document")
+            .eq("company_id", companyId)
+            .order("name"),
+
+          database!
+            .from("elevators")
+            .select("id, client_id, identification, elevator_type, manufacturer, model, serial_number, status")
             .eq("company_id", companyId)
         ]);
 
@@ -767,6 +790,8 @@ export default function App() {
         if (ordensResult.error) throw ordensResult.error;
         if (preventivasResult.error) throw preventivasResult.error;
         if (pecasResult.error) throw pecasResult.error;
+        if (clientesResult.error) throw clientesResult.error;
+        if (configuracoesElevadoresResult.error) throw configuracoesElevadoresResult.error;
 
         const ordens = ordensResult.data || [];
         const statusLabels: Record<string, string> = {
@@ -869,7 +894,9 @@ export default function App() {
         if (ativo) {
           setOrderTypeSummary(typeSummary);
           setMonthlyOrderSummary(monthlySummary);
-          setAnalyticsOrders(ordens as Array<{ id: string; title: string | null; status: string | null; type: string | null; created_at: string | null; description: string | null }>);
+          setAnalyticsOrders(ordens as Array<{ id: string; title: string | null; status: string | null; type: string | null; created_at: string | null; description: string | null; client_id: string | null; elevator_id: string | null }>);
+          setAnalyticsClients((clientesResult.data || []) as Array<{ id: string; name: string; client_type: string | null; document: string | null }>);
+          setAnalyticsElevators((configuracoesElevadoresResult.data || []) as Array<{ id: string; client_id: string; identification: string; elevator_type: string | null; manufacturer: string | null; model: string | null; serial_number: string | null; status: string | null }>);
           setMetrics({
             elevators: elevadoresResult.count || 0,
             openCalls,
@@ -1399,16 +1426,25 @@ export default function App() {
                     });
                     return filtered.length ? (
                       <div className="nv-drill-list">
-                        {filtered.map(order => (
-                          <article className="nv-drill-item" key={order.id}>
-                            <div className="nv-drill-item-main">
-                              <strong>{order.title || "Ordem de serviço"}</strong>
-                              <span>{order.created_at ? new Date(order.created_at).toLocaleDateString("pt-BR") : "Data não informada"}</span>
-                            </div>
-                            <span className="nv-drill-status">{String(order.status || "pending").replace(/_/g, " ")}</span>
-                            {order.description && <p>{order.description}</p>}
-                          </article>
-                        ))}
+                        {filtered.map(order => {
+                          const cliente = analyticsClients.find(item => item.id === order.client_id);
+                          const elevador = analyticsElevators.find(item => item.id === order.elevator_id);
+                          const configuracao = elevador
+                            ? [elevador.manufacturer, elevador.model].filter(Boolean).join(" ")
+                            : "";
+                          return (
+                            <article className="nv-drill-item" key={order.id}>
+                              <div className="nv-drill-item-main">
+                                <strong>{order.title || "Ordem de serviço"}</strong>
+                                <span>{order.created_at ? new Date(order.created_at).toLocaleDateString("pt-BR") : "Data não informada"}</span>
+                              </div>
+                              <span className="nv-drill-status">{String(order.status || "pending").replace(/_/g, " ")}</span>
+                              {cliente && <p><strong>Cliente:</strong> {cliente.name}{cliente.client_type ? " · " + cliente.client_type : ""}</p>}
+                              {elevador && <p><strong>Elevador:</strong> {elevador.identification} · {configuracao || "Fabricante/modelo não informado"} · Série: {elevador.serial_number || "não informada"} · Tipo: {elevador.elevator_type || "não informado"} · Situação: {elevador.status || "não informada"}</p>}
+                              {order.description && <p>{order.description}</p>}
+                            </article>
+                          );
+                        })}
                       </div>
                     ) : <div className="nv-analytics-empty">Não há ordens nesse recorte.</div>;
                   })()}
