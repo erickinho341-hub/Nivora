@@ -341,7 +341,7 @@ export default function EvidenciasManutencao({
   }
 
   return (
-    <section style={{ marginTop: 20 }}>
+    <section className="nv-evidence-section" style={{ marginTop: 20 }}>
       <h4 style={{
         display: "flex",
         alignItems: "center",
