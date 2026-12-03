@@ -51,28 +51,28 @@ import {
 const modules = [
   {
     id: "connect",
-    name: "NIVORA CONNECT",
+    name: "ELEVGUARD CONNECT",
     description: "Empresas, clientes, elevadores e histórico técnico.",
     icon: Database,
     color: "blue"
   },
   {
     id: "tech",
-    name: "NIVORA TECH",
+    name: "ELEVGUARD TECH",
     description: "Cadastro, gestão e acompanhamento dos técnicos.",
     icon: Wrench,
     color: "violet"
   },
   {
     id: "analytics",
-    name: "NIVORA ANALYTICS",
+    name: "ELEVGUARD ANALYTICS",
     description: "Indicadores, desempenho e inteligência operacional.",
     icon: ChartNoAxesCombined,
     color: "cyan"
   },
   {
     id: "biblioteca",
-    name: "NIVORA BIBLIOTECA TÉCNICA",
+    name: "ELEVGUARD BIBLIOTECA TÉCNICA",
     description: "Manuais, documentação e referências técnicas por equipamento.",
     icon: BookOpen,
     color: "blue"
@@ -81,7 +81,7 @@ const modules = [
 
 const aiModule = {
   id: "ai",
-  name: "NIVORA AI",
+  name: "ELEVGUARD AI",
   description: "Assistente inteligente para análise e organização de informações técnicas.",
   icon: BrainCircuit,
   color: "cyan"
@@ -89,7 +89,7 @@ const aiModule = {
 
 const managementAlertsModule = {
   id: "team-alerts",
-  name: "NIVORA ALERTAS",
+  name: "ELEVGUARD ALERTAS",
   description: "Notificações, atividades e acompanhamento da equipe técnica.",
   icon: ClipboardList,
   color: "orange"
@@ -602,7 +602,7 @@ export default function App() {
     ...(isPlatformAdmin
       ? [{
           id: "admin",
-          name: "NIVORA ADMIN",
+          name: "ELEVGUARD ADMIN",
           description: "Administração geral da plataforma e cadastro de empresas.",
           icon: ShieldCheck,
           color: "blue"
@@ -963,7 +963,7 @@ export default function App() {
           setOrderStatusSummary(statusSummary);
         }
       } catch (error) {
-        console.error("Erro ao carregar indicadores NIVORA:", error);
+        console.error("Erro ao carregar indicadores ELEVGUARD:", error);
 
         if (ativo) {
           setMetricsError(
@@ -989,7 +989,7 @@ export default function App() {
     ) return;
 
     const chave = `nivora_active_module_${session.user.id}`;
-    // A tela inicial dos gestores é sempre a NIVORA GESTÃO.
+    // A tela inicial dos gestores é sempre a ELEVGUARD GESTÃO.
     sessionStorage.removeItem(chave);
     setActiveModule("dashboard");
   }, [
@@ -1101,7 +1101,7 @@ export default function App() {
             <div className="nv-loading-logo">
               <Building2 size={30} />
             </div>
-            <h2>NIVORA</h2>
+            <h2>ELEVGUARD</h2>
             <p>{mensagem}</p>
           </div>
         </main>
@@ -1212,7 +1212,7 @@ export default function App() {
               <div className="nv-brand-symbol">
                 <Building2 size={23} />
               </div>
-              <h1>NIVORA</h1>
+              <h1>ELEVGUARD</h1>
             </div>
             <p>A MEMÓRIA TÉCNICA DE CADA ELEVADOR</p>
           </div>
@@ -1224,7 +1224,7 @@ export default function App() {
             onClick={() => abrirModulo("dashboard")}
           >
             <span className="nv-nav-icon"><LayoutDashboard size={19} /></span>
-            NIVORA GESTÃO
+            ELEVGUARD GESTÃO
           </button>
 
           <div className="nv-menu-label" style={{ marginTop: 27 }}>
@@ -1248,7 +1248,7 @@ export default function App() {
 
           <div className="nv-sidebar-bottom">
             <div className="nv-sidebar-note">
-              <strong><Zap size={12} style={{ display: "inline", verticalAlign: "middle" }} /> NIVORA PLATFORM</strong>
+              <strong><Zap size={12} style={{ display: "inline", verticalAlign: "middle" }} /> ELEVGUARD PLATFORM</strong>
               <span>Gestão técnica, organização e histórico em um só lugar.</span>
             </div>
           </div>
@@ -1266,8 +1266,8 @@ export default function App() {
               </button>
 
               <div>
-                <span className="nv-eyebrow">{activeModule === "dashboard" ? "CENTRO DE CONTROLE" : "PLATAFORMA NIVORA"}</span>
-                <h2>{activeModule === "dashboard" ? "NIVORA GESTÃO" : selected ? selected.name : "NIVORA"}</h2>
+                <span className="nv-eyebrow">{activeModule === "dashboard" ? "CENTRO DE CONTROLE" : "PLATAFORMA ELEVGUARD"}</span>
+                <h2>{activeModule === "dashboard" ? "ELEVGUARD GESTÃO" : selected ? selected.name : "ELEVGUARD"}</h2>
                 {activeModule !== "dashboard" && <button type="button" className="nv-logout" style={{marginTop:5,padding:"6px 9px"}} onClick={() => abrirModulo("dashboard")}><ArrowLeft size={14}/> Voltar à gestão</button>}
               </div>
             </div>
@@ -1311,7 +1311,7 @@ export default function App() {
           ) : activeModule === "connect" ? (
             <>
               <div className="nv-module-header">
-                <h3>NIVORA CONNECT</h3>
+                <h3>ELEVGUARD CONNECT</h3>
                 <p>
                   Gestão centralizada de clientes, elevadores e informações técnicas.
                 </p>
@@ -1346,7 +1346,7 @@ export default function App() {
           ) : activeModule === "analytics" && isGestor ? (
             <>
               <section className="nv-welcome nv-analytics-hero">
-                <span className="nv-welcome-label">INTELIGÊNCIA OPERACIONAL · NIVORA ANALYTICS</span>
+                <span className="nv-welcome-label">INTELIGÊNCIA OPERACIONAL · ELEVGUARD ANALYTICS</span>
                 <h1>Decisões melhores começam com dados confiáveis.</h1>
                 <p>
                   Acompanhe a operação da empresa, identifique tendências e
@@ -1589,7 +1589,7 @@ export default function App() {
           ) : activeModule === "dashboard" ? (
             <>
               <section className="nv-welcome nv-management-hero">
-                <span className="nv-welcome-label">NIVORA GESTÃO · CENTRO DE CONTROLE</span>
+                <span className="nv-welcome-label">ELEVGUARD GESTÃO · CENTRO DE CONTROLE</span>
                 <h1>Gestão técnica com visão completa da operação.</h1>
                 <p>
                   Acesse clientes, elevadores, equipes e indicadores em um só ambiente.
@@ -1631,7 +1631,7 @@ export default function App() {
               </div>
               <div className="nv-section-heading">
                 <h3>Áreas da plataforma</h3>
-                <span>Explore os módulos NIVORA</span>
+                <span>Explore os módulos ELEVGUARD</span>
               </div>
 
               <div className="nv-module-grid">
@@ -1687,7 +1687,7 @@ export default function App() {
           {mostrarPerfil && session && <PerfilUsuario session={session} role={isPlatformAdmin && !companyRole ? "platform_admin" : (companyRole || "client")} companyId={companyId} onClose={() => setMostrarPerfil(false)} />}
 
           <footer className="nv-footer">
-            NIVORA © 2026 — A memória técnica de cada elevador.
+            ELEVGUARD © 2026 — A memória técnica de cada elevador.
           </footer>
         </section>
       </main>
